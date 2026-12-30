@@ -3,486 +3,519 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
-namespace RapidOcrNet
+namespace RapidOcrNet;
+
+/// <summary>
+///     Finds and simplifies contours in binary images.
+/// </summary>
+internal static class PContour
 {
-    internal static class PContour
+    #region Fields and Properties
+    /// <summary>
+    ///     Number of neighboring pixels examined when following a contour.
+    /// </summary>
+    private const int NPixelNeighbor = 8;
+    #endregion
+
+    #region NeighborIdToIndex
+    /// <summary>
+    ///     Give pixel neighborhood counter-clockwise ID's for easier access with findContour algorithm.
+    /// </summary>
+    private static void NeighborIdToIndex(int i, int j, int id, out int x, out int y)
     {
-        private const int N_PIXEL_NEIGHBOR = 8;
-
-        /// <summary>
-        ///     Give pixel neighborhood counter-clockwise ID's for easier access with findContour algorithm.
-        /// </summary>
-        private static void NeighborIdToIndex(int i, int j, int id, out int x, out int y)
+        switch (id)
         {
-            switch (id)
-            {
-                case 0:
-                    x = i;
-                    y = j + 1;
-                    return;
-                case 1:
-                    x = i - 1;
-                    y = j + 1;
-                    return;
-                case 2:
-                    x = i - 1;
-                    y = j;
-                    return;
-                case 3:
-                    x = i - 1;
-                    y = j - 1;
-                    return;
-                case 4:
-                    x = i;
-                    y = j - 1;
-                    return;
-                case 5:
-                    x = i + 1;
-                    y = j - 1;
-                    return;
-                case 6:
-                    x = i + 1;
-                    y = j;
-                    return;
-                case 7:
-                    x = i + 1;
-                    y = j + 1;
-                    return;
-                default:
-                    throw new ArgumentOutOfRangeException($"Could not find position for id '{id}'. Value should be between 0 and 7 inclusive.", nameof(id));
-            }
-        }
-
-        private static int NeighborIndexToId(int i0, int j0, int i, int j)
-        {
-            var di = i - i0;
-            var dj = j - j0;
-            if (di == 0 && dj == 1) return 0;
-
-            if (di == -1 && dj == 1) return 1;
-
-            if (di == -1 && dj == 0) return 2;
-
-            if (di == -1 && dj == -1) return 3;
-
-            if (di == 0 && dj == -1) return 4;
-
-            if (di == 1 && dj == -1) return 5;
-
-            if (di == 1 && dj == 0) return 6;
-
-            if (di == 1 && dj == 1) return 7;
-
-            return -1;
-        }
-
-        /// <summary>
-        ///     First counter clockwise non-zero element in neighborhood.
-        /// </summary>
-        private static bool ccwNon0(ReadOnlySpan<int> F, int w, int h, int i0, int j0, int i, int j, int offset, out int x, out int y)
-        {
-            var id = NeighborIndexToId(i0, j0, i, j);
-            for (var k = 0; k < N_PIXEL_NEIGHBOR; k++)
-            {
-                var kk = (k + id + offset + N_PIXEL_NEIGHBOR * 2) % N_PIXEL_NEIGHBOR;
-
-                NeighborIdToIndex(i0, j0, kk, out var i1, out var j1);
-                if (F[i1 * w + j1] != 0)
-                {
-                    x = i1;
-                    y = j1;
-                    return true;
-                }
-            }
-
-            x = -1;
-            y = -1;
-            return false;
-        }
-
-        /// <summary>
-        ///     First clockwise non-zero element in neighborhood.
-        /// </summary>
-        private static bool cwNon0(ReadOnlySpan<int> F, int w, int h, int i0, int j0, int i, int j, int offset, out int x, out int y)
-        {
-            var id = NeighborIndexToId(i0, j0, i, j);
-            for (var k = 0; k < N_PIXEL_NEIGHBOR; k++)
-            {
-                var kk = (-k + id - offset + N_PIXEL_NEIGHBOR * 2) % N_PIXEL_NEIGHBOR;
-                NeighborIdToIndex(i0, j0, kk, out var i1, out var j1);
-                if (F[i1 * w + j1] != 0)
-                {
-                    x = i1;
-                    y = j1;
-                    return true;
-                }
-            }
-
-            x = -1;
-            y = -1;
-            return false;
-        }
-
-        /// <summary>
-        ///     Data structure for a contour, encodes vertices as well as hierarchical relationship to other contours.
-        /// </summary>
-        public sealed class Contour
-        {
-            /// <summary>
-            ///     Vertices.
-            /// </summary>
-            internal List<SKPoint> points;
-
-            /// <summary>
-            ///     Unique ID, starts from 2.
-            /// </summary>
-            public int id;
-
-            /// <summary>
-            ///     ID of parent contour, 0 means top-level contour.
-            /// </summary>
-            public int parent;
-
-            /// <summary>
-            ///     Is this contour a hole (as opposed to outline).
-            /// </summary>
-            public bool isHole;
-
-            /// <summary>
-            ///     Vertices.
-            /// </summary>
-            public Span<SKPoint> GetSpan()
-            {
-                ArgumentNullException.ThrowIfNull(points, nameof(points));
-
-                return CollectionsMarshal.AsSpan(points);
-            }
-        }
-
-        /// <summary>
-        ///     Find contours in a binary image.
-        ///     <para>
-        ///         Implements Suzuki, S. and Abe, K.
-        ///         Topological Structural Analysis of Digitized Binary Images by Border Following.
-        ///     </para>
-        ///     See source code for step-by-step correspondence to the paper's algorithm description.
-        /// </summary>
-        /// <param name="F">
-        ///     The bitmap, stored in 1-dimensional row-major form.
-        ///     0=background,
-        ///     1=foreground, will be modified by the function to hold semantic information.
-        /// </param>
-        /// <param name="w">Width of the bitmap.</param>
-        /// <param name="h">Height of the bitmap.</param>
-        /// <returns>An array of contours found in the image.</returns>
-        public static IReadOnlyList<Contour> FindContours(Span<int> F, int w, int h)
-        {
-            // Topological Structural Analysis of Digitized Binary Images by Border Following.
-            // Suzuki, S. and Abe, K., CVGIP 30 1, pp 32-46 (1985)
-            var nbd = 1;
-            var lnbd = 1;
-
-            var contours = new List<Contour>();
-
-            // Without loss of generality, we assume that 0-pixels fill the frame 
-            // of a binary picture
-            for (var i = 1; i < h - 1; i++)
-            {
-                F[i * w] = 0;
-                F[i * w + w - 1] = 0;
-            }
-
-            for (var i = 0; i < w; i++)
-            {
-                F[i] = 0;
-                F[w * h - 1 - i] = 0;
-            }
-
-            // Scan the picture with a TV raster and perform the following steps 
-            // for each pixel such that fij # 0. Every time we begin to scan a 
-            // new row of the picture, reset LNBD to 1.
-            for (var i = 1; i < h - 1; i++)
-            {
-                lnbd = 1;
-
-                for (var j = 1; j < w - 1; j++)
-                {
-
-                    int i2 = 0, j2 = 0;
-                    if (F[i * w + j] == 0) continue;
-
-                    // (a) If fij = 1 and fi, j-1 = 0, then decide that the pixel 
-                    // (i, j) is the border following starting point of an outer 
-                    // border, increment NBD, and (i2, j2) <- (i, j - 1).
-                    if (F[i * w + j] == 1 && F[i * w + (j - 1)] == 0)
-                    {
-                        nbd++;
-                        i2 = i;
-                        j2 = j - 1;
-
-                        // (b) Else if fij >= 1 and fi,j+1 = 0, then decide that the 
-                        // pixel (i, j) is the border following starting point of a 
-                        // hole border, increment NBD, (i2, j2) <- (i, j + 1), and 
-                        // LNBD + fij in case fij > 1.  
-                    }
-                    else if (F[i * w + j] >= 1 && F[i * w + j + 1] == 0)
-                    {
-                        nbd++;
-                        i2 = i;
-                        j2 = j + 1;
-                        if (F[i * w + j] > 1) lnbd = F[i * w + j];
-                    }
-                    else
-                    {
-                        // (c) Otherwise, go to (4).
-                        // (4) If fij != 1, then LNBD <- |fij| and resume the raster
-                        // scan from pixel (i,j+1). The algorithm terminates when the
-                        // scan reaches the lower right corner of the picture
-                        if (F[i * w + j] != 1) lnbd = Math.Abs(F[i * w + j]);
-
-                        continue;
-                    }
-
-                    // (2) Depending on the types of the newly found border 
-                    // and the border with the sequential number LNBD 
-                    // (i.e., the last border met on the current row), 
-                    // decide the parent of the current border as shown in Table 1.
-                    // TABLE 1
-                    // Decision Rule for the Parent Border of the Newly Found Border B
-                    // ----------------------------------------------------------------
-                    // Type of border B'
-                    // \    with the sequential
-                    //     \     number LNBD
-                    // Type of B \                Outer border         Hole border
-                    // ---------------------------------------------------------------     
-                    // Outer border               The parent border    The border B'
-                    //                            of the border B'
-                    //
-                    // Hole border                The border B'      The parent border
-                    //                                               of the border B'
-                    // ----------------------------------------------------------------
-
-                    var B = new Contour
-                    {
-                        isHole = j2 == j + 1,
-                        id = nbd,
-                        points =
-                        [
-                            new SKPoint(j, i)
-                        ]
-                    };
-
-                    contours.Add(B);
-
-                    var B0 = new Contour();
-                    foreach (var c in contours)
-                        if (c.id == lnbd)
-                        {
-                            B0 = c;
-                            break;
-                        }
-
-                    if (B0.isHole)
-                        B.parent = B.isHole ? B0.parent : lnbd;
-                    else
-                        B.parent = B.isHole ? lnbd : B0.parent;
-
-                    // (3) From the starting point (i, j), follow the detected border: 
-                    // this is done by the following substeps (3.1) through (3.5).
-
-                    // (3.1) Starting from (i2, j2), look around clockwise the pixels 
-                    // in the neighborhood of (i, j) and tind a nonzero pixel. 
-                    // Let (i1, j1) be the first found nonzero pixel. If no nonzero 
-                    // pixel is found, assign -NBD to fij and go to (4).
-
-                    if (!cwNon0(F, w, h, i, j, i2, j2, 0, out var i1, out var j1))
-                    {
-                        F[i * w + j] = -nbd;
-                        // go to (4)
-                        if (F[i * w + j] != 1) lnbd = Math.Abs(F[i * w + j]);
-
-                        continue;
-                    }
-
-                    // (3.2) (i2, j2) <- (i1, j1) ad (i3,j3) <- (i, j).
-                    i2 = i1;
-                    j2 = j1;
-                    var i3 = i;
-                    var j3 = j;
-
-                    while (true)
-                    {
-                        // (3.3) Starting from the next element of the pixel (i2, j2) 
-                        // in the counterclockwise order, examine counterclockwise 
-                        // the pixels in the neighborhood of the current pixel (i3, j3) 
-                        // to find a nonzero pixel and let the first one be (i4, j4).
-
-                        if (!ccwNon0(F, w, h, i3, j3, i2, j2, 1, out var i4, out var j4)) throw new Exception("Could not find first counter clockwise non-zero element in neighborhood.");
-
-                        contours[contours.Count - 1].points.Add(new SKPoint(j4, i4));
-
-                        // (a) If the pixel (i3, j3 + 1) is a O-pixel examined in the
-                        // substep (3.3) then fi3, j3 <-  -NBD.
-                        if (F[i3 * w + j3 + 1] == 0)
-                        {
-                            F[i3 * w + j3] = -nbd;
-
-                            // (b) If the pixel (i3, j3 + 1) is not a O-pixel examined 
-                            // in the substep (3.3) and fi3,j3 = 1, then fi3,j3 <- NBD.
-                        }
-                        else if (F[i3 * w + j3] == 1)
-                        {
-                            F[i3 * w + j3] = nbd;
-                        }
-                        else
-                        {
-                            // (c) Otherwise, do not change fi3, j3.
-                        }
-
-                        // (3.5) If (i4, j4) = (i, j) and (i3, j3) = (i1, j1) 
-                        // (coming back to the starting point), then go to (4);
-                        if (i4 == i && j4 == j && i3 == i1 && j3 == j1)
-                        {
-                            if (F[i * w + j] != 1) lnbd = Math.Abs(F[i * w + j]);
-
-                            break;
-
-                            // otherwise, (i2, j2) + (i3, j3),(i3, j3) + (i4, j4), 
-                            // and go back to (3.3).
-                        }
-                        else
-                        {
-                            i2 = i3;
-                            j2 = j3;
-                            i3 = i4;
-                            j3 = j4;
-                        }
-                    }
-                }
-            }
-
-            return contours;
-        }
-
-        private static float PointDistanceToSegment(SKPoint p, SKPoint p0, SKPoint p1)
-        {
-            // https://stackoverflow.com/a/6853926
-            var x = p.X;
-            var y = p.Y;
-            var x1 = p0.X;
-            var y1 = p0.Y;
-            var x2 = p1.X;
-            var y2 = p1.Y;
-            var A = x - x1;
-            var B = y - y1;
-            var C = x2 - x1;
-            var D = y2 - y1;
-            var dot = A * C + B * D;
-            var len_sq = C * C + D * D;
-            float param = -1;
-            if (len_sq != 0) param = dot / len_sq;
-
-            float xx;
-            float yy;
-            if (param < 0)
-            {
-                xx = x1;
-                yy = y1;
-            }
-            else if (param > 1)
-            {
-                xx = x2;
-                yy = y2;
-            }
-            else
-            {
-                xx = x1 + param * C;
-                yy = y1 + param * D;
-            }
-
-            var dx = x - xx;
-            var dy = y - yy;
-            return MathF.Sqrt(dx * dx + dy * dy);
-        }
-
-        /// <summary>
-        ///     Simplify contour by removing definitely extraneous vertices, without modifying shape of the contour.
-        /// </summary>
-        /// <param name="polyline">The vertices.</param>
-        /// <returns>A simplified copy.</returns>
-        public static ReadOnlySpan<SKPoint> ApproxPolySimple(ReadOnlySpan<SKPoint> polyline)
-        {
-            var epsilon = 0.1f;
-            if (polyline.Length <= 2) return polyline;
-
-            var p = 0;
-            Span<SKPoint> ret = new SKPoint[polyline.Length];
-            ret[p++] = polyline[0];
-
-            for (var i = 1; i < polyline.Length - 1; i++)
-            {
-                var d = PointDistanceToSegment(polyline[i], polyline[i - 1], polyline[i + 1]);
-                if (d > epsilon) ret[p++] = polyline[i];
-            }
-
-            ret[p++] = polyline[polyline.Length - 1];
-            return ret.Slice(0, p);
-        }
-
-        /// <summary>
-        ///     Simplify contour using Douglas Peucker algorithm.
-        ///     <para>
-        ///         Implements David Douglas and Thomas Peucker, "Algorithms for the reduction of the number of points required to
-        ///         represent a digitized line or its caricature",
-        ///         The Canadian Cartographer 10(2), 112–122 (1973)
-        ///     </para>
-        /// </summary>
-        /// <param name="polyline">The vertices.</param>
-        /// <param name="epsilon">Maximum allowed error.</param>
-        /// <returns>A simplified copy.</returns>
-        public static ReadOnlySpan<SKPoint> ApproxPolyDP(ReadOnlySpan<SKPoint> polyline, float epsilon)
-        {
-            // https://en.wikipedia.org/wiki/Ramer–Douglas–Peucker_algorithm
-            // David Douglas & Thomas Peucker, 
-            // "Algorithms for the reduction of the number of points required to 
-            // represent a digitized line or its caricature", 
-            // The Canadian Cartographer 10(2), 112–122 (1973)
-
-            if (polyline.Length <= 2) return polyline;
-
-            var first = polyline[0];
-            var last = polyline[polyline.Length - 1];
-
-            float dmax = 0;
-            var argmax = -1;
-            for (var i = 1; i < polyline.Length - 1; i++)
-            {
-                var d = PointDistanceToSegment(polyline[i], first, last);
-                if (d > dmax)
-                {
-                    dmax = d;
-                    argmax = i;
-                }
-            }
-
-            var p = 0;
-            Span<SKPoint> ret = new SKPoint[polyline.Length];
-
-            if (dmax > epsilon)
-            {
-                var L = ApproxPolyDP(polyline.Slice(0, argmax + 1), epsilon);
-                foreach (var l in L.Slice(0, L.Length - 1)) ret[p++] = l;
-
-                var R = ApproxPolyDP(polyline.Slice(argmax), epsilon);
-                foreach (var r in R) ret[p++] = r;
-            }
-            else
-            {
-                ret[p++] = first;
-                ret[p++] = last;
-            }
-
-            return ret.Slice(0, p);
+            case 0:
+                x = i;
+                y = j + 1;
+                return;
+            case 1:
+                x = i - 1;
+                y = j + 1;
+                return;
+            case 2:
+                x = i - 1;
+                y = j;
+                return;
+            case 3:
+                x = i - 1;
+                y = j - 1;
+                return;
+            case 4:
+                x = i;
+                y = j - 1;
+                return;
+            case 5:
+                x = i + 1;
+                y = j - 1;
+                return;
+            case 6:
+                x = i + 1;
+                y = j;
+                return;
+            case 7:
+                x = i + 1;
+                y = j + 1;
+                return;
+            default:
+                throw new ArgumentOutOfRangeException($"Could not find position for id '{id}'. Value should be between 0 and 7 inclusive.", nameof(id));
         }
     }
+    #endregion
+
+    #region NeighborIndexToId
+    /// <summary>
+    ///     Maps a neighboring pixel coordinate to its neighborhood identifier.
+    /// </summary>
+    private static int NeighborIndexToId(int i0, int j0, int i, int j)
+    {
+        var di = i - i0;
+        var dj = j - j0;
+        if (di == 0 && dj == 1) return 0;
+
+        if (di == -1 && dj == 1) return 1;
+
+        if (di == -1 && dj == 0) return 2;
+
+        if (di == -1 && dj == -1) return 3;
+
+        if (di == 0 && dj == -1) return 4;
+
+        if (di == 1 && dj == -1) return 5;
+
+        if (di == 1 && dj == 0) return 6;
+
+        if (di == 1 && dj == 1) return 7;
+
+        return -1;
+    }
+    #endregion
+
+    #region CcwNon0
+    /// <summary>
+    ///     First counter clockwise non-zero element in neighborhood.
+    /// </summary>
+    private static bool CcwNon0(ReadOnlySpan<int> f, int w, int h, int i0, int j0, int i, int j, int offset, out int x, out int y)
+    {
+        var id = NeighborIndexToId(i0, j0, i, j);
+        for (var k = 0; k < NPixelNeighbor; k++)
+        {
+            var kk = (k + id + offset + NPixelNeighbor * 2) % NPixelNeighbor;
+
+            NeighborIdToIndex(i0, j0, kk, out var i1, out var j1);
+            if (f[i1 * w + j1] != 0)
+            {
+                x = i1;
+                y = j1;
+                return true;
+            }
+        }
+
+        x = -1;
+        y = -1;
+        return false;
+    }
+    #endregion
+
+    #region CwNon0
+    /// <summary>
+    ///     First clockwise non-zero element in neighborhood.
+    /// </summary>
+    private static bool CwNon0(ReadOnlySpan<int> f, int w, int h, int i0, int j0, int i, int j, int offset, out int x, out int y)
+    {
+        var id = NeighborIndexToId(i0, j0, i, j);
+        for (var k = 0; k < NPixelNeighbor; k++)
+        {
+            var kk = (-k + id - offset + NPixelNeighbor * 2) % NPixelNeighbor;
+            NeighborIdToIndex(i0, j0, kk, out var i1, out var j1);
+            if (f[i1 * w + j1] != 0)
+            {
+                x = i1;
+                y = j1;
+                return true;
+            }
+        }
+
+        x = -1;
+        y = -1;
+        return false;
+    }
+    #endregion
+
+    /// <summary>
+    ///     Data structure for a contour, encodes vertices as well as hierarchical relationship to other contours.
+    /// </summary>
+    internal sealed class Contour
+    {
+        #region Fields and Properties
+        /// <summary>
+        ///     Vertices.
+        /// </summary>
+        internal List<SKPoint> Points;
+
+        /// <summary>
+        ///     Unique ID, starts from 2.
+        /// </summary>
+        public int Id;
+
+        /// <summary>
+        ///     ID of parent contour, 0 means top-level contour.
+        /// </summary>
+        public int Parent;
+
+        /// <summary>
+        ///     Is this contour a hole (as opposed to outline).
+        /// </summary>
+        public bool IsHole;
+        #endregion
+
+        #region GetSpan
+        /// <summary>
+        ///     Vertices.
+        /// </summary>
+        public Span<SKPoint> GetSpan()
+        {
+            ArgumentNullException.ThrowIfNull(Points, nameof(Points));
+
+            return CollectionsMarshal.AsSpan(Points);
+        }
+        #endregion
+    }
+
+    #region FindContours
+    /// <summary>
+    ///     Find contours in a binary image.
+    ///     <para>
+    ///         Implements Suzuki, S. and Abe, K.
+    ///         Topological Structural Analysis of Digitized Binary Images by Border Following.
+    ///     </para>
+    ///     See source code for step-by-step correspondence to the paper's algorithm description.
+    /// </summary>
+    /// <param name="f">
+    ///     The bitmap, stored in 1-dimensional row-major form.
+    ///     0=background,
+    ///     1=foreground, will be modified by the function to hold semantic information.
+    /// </param>
+    /// <param name="w">Width of the bitmap.</param>
+    /// <param name="h">Height of the bitmap.</param>
+    /// <returns>An array of contours found in the image.</returns>
+    public static IReadOnlyList<Contour> FindContours(Span<int> f, int w, int h)
+    {
+        // Topological Structural Analysis of Digitized Binary Images by Border Following.
+        // Suzuki, S. and Abe, K., CVGIP 30 1, pp 32-46 (1985)
+        var nbd = 1;
+        var lnbd = 1;
+
+        var contours = new List<Contour>();
+
+        // Without loss of generality, we assume that 0-pixels fill the frame 
+        // of a binary picture
+        for (var i = 1; i < h - 1; i++)
+        {
+            f[i * w] = 0;
+            f[i * w + w - 1] = 0;
+        }
+
+        for (var i = 0; i < w; i++)
+        {
+            f[i] = 0;
+            f[w * h - 1 - i] = 0;
+        }
+
+        // Scan the picture with a TV raster and perform the following steps 
+        // for each pixel such that fij # 0. Every time we begin to scan a 
+        // new row of the picture, reset LNBD to 1.
+        for (var i = 1; i < h - 1; i++)
+        {
+            lnbd = 1;
+
+            for (var j = 1; j < w - 1; j++)
+            {
+
+                int i2 = 0, j2 = 0;
+                if (f[i * w + j] == 0) continue;
+
+                // (a) If fij = 1 and fi, j-1 = 0, then decide that the pixel 
+                // (i, j) is the border following starting point of an outer 
+                // border, increment NBD, and (i2, j2) <- (i, j - 1).
+                if (f[i * w + j] == 1 && f[i * w + (j - 1)] == 0)
+                {
+                    nbd++;
+                    i2 = i;
+                    j2 = j - 1;
+
+                    // (b) Else if fij >= 1 and fi,j+1 = 0, then decide that the 
+                    // pixel (i, j) is the border following starting point of a 
+                    // hole border, increment NBD, (i2, j2) <- (i, j + 1), and 
+                    // LNBD + fij in case fij > 1.  
+                }
+                else if (f[i * w + j] >= 1 && f[i * w + j + 1] == 0)
+                {
+                    nbd++;
+                    i2 = i;
+                    j2 = j + 1;
+                    if (f[i * w + j] > 1) lnbd = f[i * w + j];
+                }
+                else
+                {
+                    // (c) Otherwise, go to (4).
+                    // (4) If fij != 1, then LNBD <- |fij| and resume the raster
+                    // scan from pixel (i,j+1). The algorithm terminates when the
+                    // scan reaches the lower right corner of the picture
+                    if (f[i * w + j] != 1) lnbd = Math.Abs(f[i * w + j]);
+
+                    continue;
+                }
+
+                // (2) Depending on the types of the newly found border 
+                // and the border with the sequential number LNBD 
+                // (i.e., the last border met on the current row), 
+                // decide the parent of the current border as shown in Table 1.
+                // TABLE 1
+                // Decision Rule for the Parent Border of the Newly Found Border B
+                // ----------------------------------------------------------------
+                // Type of border B'
+                // \    with the sequential
+                //     \     number LNBD
+                // Type of B \                Outer border         Hole border
+                // ---------------------------------------------------------------     
+                // Outer border               The parent border    The border B'
+                //                            of the border B'
+                //
+                // Hole border                The border B'      The parent border
+                //                                               of the border B'
+                // ----------------------------------------------------------------
+
+                var b = new Contour
+                {
+                    IsHole = j2 == j + 1,
+                    Id = nbd,
+                    Points =
+                    [
+                        new SKPoint(j, i)
+                    ]
+                };
+
+                contours.Add(b);
+
+                var b0 = new Contour();
+                foreach (var c in contours)
+                    if (c.Id == lnbd)
+                    {
+                        b0 = c;
+                        break;
+                    }
+
+                if (b0.IsHole)
+                    b.Parent = b.IsHole ? b0.Parent : lnbd;
+                else
+                    b.Parent = b.IsHole ? lnbd : b0.Parent;
+
+                // (3) From the starting point (i, j), follow the detected border: 
+                // this is done by the following substeps (3.1) through (3.5).
+
+                // (3.1) Starting from (i2, j2), look around clockwise the pixels 
+                // in the neighborhood of (i, j) and tind a nonzero pixel. 
+                // Let (i1, j1) be the first found nonzero pixel. If no nonzero 
+                // pixel is found, assign -NBD to fij and go to (4).
+
+                if (!CwNon0(f, w, h, i, j, i2, j2, 0, out var i1, out var j1))
+                {
+                    f[i * w + j] = -nbd;
+                    // go to (4)
+                    if (f[i * w + j] != 1) lnbd = Math.Abs(f[i * w + j]);
+
+                    continue;
+                }
+
+                // (3.2) (i2, j2) <- (i1, j1) ad (i3,j3) <- (i, j).
+                i2 = i1;
+                j2 = j1;
+                var i3 = i;
+                var j3 = j;
+
+                while (true)
+                {
+                    // (3.3) Starting from the next element of the pixel (i2, j2) 
+                    // in the counterclockwise order, examine counterclockwise 
+                    // the pixels in the neighborhood of the current pixel (i3, j3) 
+                    // to find a nonzero pixel and let the first one be (i4, j4).
+
+                    if (!CcwNon0(f, w, h, i3, j3, i2, j2, 1, out var i4, out var j4)) throw new Exception("Could not find first counter clockwise non-zero element in neighborhood.");
+
+                    contours[^1].Points.Add(new SKPoint(j4, i4));
+
+                    // (a) If the pixel (i3, j3 + 1) is a O-pixel examined in the
+                    // substep (3.3) then fi3, j3 <-  -NBD.
+                    if (f[i3 * w + j3 + 1] == 0)
+                    {
+                        f[i3 * w + j3] = -nbd;
+
+                        // (b) If the pixel (i3, j3 + 1) is not a O-pixel examined 
+                        // in the substep (3.3) and fi3,j3 = 1, then fi3,j3 <- NBD.
+                    }
+                    else if (f[i3 * w + j3] == 1)
+                    {
+                        f[i3 * w + j3] = nbd;
+                    }
+                    else
+                    {
+                        // (c) Otherwise, do not change fi3, j3.
+                    }
+
+                    // (3.5) If (i4, j4) = (i, j) and (i3, j3) = (i1, j1) 
+                    // (coming back to the starting point), then go to (4);
+                    if (i4 == i && j4 == j && i3 == i1 && j3 == j1)
+                    {
+                        if (f[i * w + j] != 1) lnbd = Math.Abs(f[i * w + j]);
+
+                        break;
+
+                        // otherwise, (i2, j2) + (i3, j3),(i3, j3) + (i4, j4), 
+                        // and go back to (3.3).
+                    }
+                    else
+                    {
+                        i2 = i3;
+                        j2 = j3;
+                        i3 = i4;
+                        j3 = j4;
+                    }
+                }
+            }
+        }
+
+        return contours;
+    }
+    #endregion
+
+    #region PointDistanceToSegment
+    /// <summary>
+    ///     Calculates the shortest distance from a point to a line segment.
+    /// </summary>
+    private static float PointDistanceToSegment(SKPoint p, SKPoint p0, SKPoint p1)
+    {
+        // https://stackoverflow.com/a/6853926
+        var x = p.X;
+        var y = p.Y;
+        var x1 = p0.X;
+        var y1 = p0.Y;
+        var x2 = p1.X;
+        var y2 = p1.Y;
+        var a = x - x1;
+        var b = y - y1;
+        var c = x2 - x1;
+        var d = y2 - y1;
+        var dot = a * c + b * d;
+        var lenSq = c * c + d * d;
+        float param = -1;
+        if (lenSq != 0) param = dot / lenSq;
+
+        float xx;
+        float yy;
+        if (param < 0)
+        {
+            xx = x1;
+            yy = y1;
+        }
+        else if (param > 1)
+        {
+            xx = x2;
+            yy = y2;
+        }
+        else
+        {
+            xx = x1 + param * c;
+            yy = y1 + param * d;
+        }
+
+        var dx = x - xx;
+        var dy = y - yy;
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+    #endregion
+
+    #region ApproxPolySimple
+    /// <summary>
+    ///     Simplify contour by removing definitely extraneous vertices, without modifying shape of the contour.
+    /// </summary>
+    /// <param name="polyline">The vertices.</param>
+    /// <returns>A simplified copy.</returns>
+    public static ReadOnlySpan<SKPoint> ApproxPolySimple(ReadOnlySpan<SKPoint> polyline)
+    {
+        var epsilon = 0.1f;
+        if (polyline.Length <= 2) return polyline;
+
+        var p = 0;
+        Span<SKPoint> ret = new SKPoint[polyline.Length];
+        ret[p++] = polyline[0];
+
+        for (var i = 1; i < polyline.Length - 1; i++)
+        {
+            var d = PointDistanceToSegment(polyline[i], polyline[i - 1], polyline[i + 1]);
+            if (d > epsilon) ret[p++] = polyline[i];
+        }
+
+        ret[p++] = polyline[^1];
+        return ret.Slice(0, p);
+    }
+    #endregion
+
+    #region ApproxPolyDp
+    /// <summary>
+    ///     Simplify contour using Douglas Peucker algorithm.
+    ///     <para>
+    ///         Implements David Douglas and Thomas Peucker, "Algorithms for the reduction of the number of points required to
+    ///         represent a digitized line or its caricature",
+    ///         The Canadian Cartographer 10(2), 112–122 (1973)
+    ///     </para>
+    /// </summary>
+    /// <param name="polyline">The vertices.</param>
+    /// <param name="epsilon">Maximum allowed error.</param>
+    /// <returns>A simplified copy.</returns>
+    public static ReadOnlySpan<SKPoint> ApproxPolyDp(ReadOnlySpan<SKPoint> polyline, float epsilon)
+    {
+        // https://en.wikipedia.org/wiki/Ramer–Douglas–Peucker_algorithm
+        // David Douglas & Thomas Peucker, 
+        // "Algorithms for the reduction of the number of points required to 
+        // represent a digitized line or its caricature", 
+        // The Canadian Cartographer 10(2), 112–122 (1973)
+
+        if (polyline.Length <= 2) return polyline;
+
+        var first = polyline[0];
+        var last = polyline[^1];
+
+        float dmax = 0;
+        var argmax = -1;
+        for (var i = 1; i < polyline.Length - 1; i++)
+        {
+            var d = PointDistanceToSegment(polyline[i], first, last);
+            if (d > dmax)
+            {
+                dmax = d;
+                argmax = i;
+            }
+        }
+
+        var p = 0;
+        Span<SKPoint> ret = new SKPoint[polyline.Length];
+
+        if (dmax > epsilon)
+        {
+            var l = ApproxPolyDp(polyline.Slice(0, argmax + 1), epsilon);
+            foreach (var point in l.Slice(0, l.Length - 1)) ret[p++] = point;
+
+            var r = ApproxPolyDp(polyline.Slice(argmax), epsilon);
+            foreach (var point in r) ret[p++] = point;
+        }
+        else
+        {
+            ret[p++] = first;
+            ret[p++] = last;
+        }
+
+        return ret.Slice(0, p);
+    }
+    #endregion
 }

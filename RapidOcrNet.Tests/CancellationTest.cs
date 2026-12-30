@@ -12,6 +12,10 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 public class CancellationTest
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Lazily initialized OCR engine shared by the tests.
+    /// </summary>
     private static readonly Lazy<RapidOcr> Engine = new(() =>
     {
         var ocr = new RapidOcr();
@@ -19,194 +23,19 @@ public class CancellationTest
         return ocr;
     });
 
-    private static SKBitmap LoadImage(string name)
-    {
-        var path = Path.Combine("images", name);
-        Assert.True(File.Exists(path));
-        return SKBitmap.Decode(path);
-    }
-
+    /// <summary>
+    ///     Reason timing-sensitive tests are skipped in automated runs.
+    /// </summary>
     private const string TimingSkip =
         "Relies on a delay landing at a particular point inside the call, which is measured on " +
         "one machine and does not transfer to another. Remove the Skip to run it locally.";
 
+    /// <summary>
+    ///     Reason elapsed-time tests are skipped in automated runs.
+    /// </summary>
     private const string ElapsedSkip =
         "Asserts a cancelled call returns before doing its work, using a wall-clock threshold " +
         "measured on one machine. Remove the Skip to run it locally.";
-
-    [Fact]
-    public void DetectThrowsWhenAlreadyCancelled()
-    {
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        using var originSrc = LoadImage("en_rec.jpg");
-
-        Assert.Throws<OperationCanceledException>(
-            () => Engine.Value.Detect(originSrc, RapidOcrOptions.Default, cancellationToken: cts.Token));
-    }
-
-    [Fact]
-    public void DetectBoxesThrowsWhenAlreadyCancelled()
-    {
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        using var originSrc = LoadImage("en_rec.jpg");
-
-        Assert.Throws<OperationCanceledException>(
-            () => Engine.Value.DetectBoxes(originSrc, RapidOcrOptions.Default, cts.Token));
-    }
-
-    [Fact]
-    public void DetectStopsBetweenCropsOnceCancelled()
-    {
-        // Cancelled from another thread while the page is being recognised, which is the case the
-        // token exists for: recognition is one inference per detected line, so the call returns
-        // after the line in flight rather than after the whole page.
-        using var cts = new CancellationTokenSource();
-        using var originSrc = LoadImage("en_rec.jpg");
-
-        cts.CancelAfter(TimeSpan.FromMilliseconds(1));
-
-        try
-        {
-            var result = Engine.Value.Detect(originSrc, RapidOcrOptions.Default, cancellationToken: cts.Token);
-
-            // Fast machine, small image: the page can legitimately finish before the timer fires.
-            // Completing is a valid outcome; producing a partial or corrupt result is not.
-            Assert.NotNull(result.TextBlocks);
-        }
-        catch (OperationCanceledException)
-        {
-            // The outcome under test.
-        }
-    }
-
-    [Fact]
-    public void RecognizerObservesTheTokenPerCrop()
-    {
-        // Pinned at the stage rather than through Detect, because Detect's own boundary checks
-        // would throw first and hide whether the per-crop check exists at all. The token is
-        // tested before the crop is touched, so no model needs to be loaded.
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        // Not disposed: Dispose() on an instance that never had InitModel called throws, which
-        // is unrelated to what this pins, and an uninitialised stage holds no native handle.
-        var recognizer = new TextRecognizer();
-        using var crop = new SKBitmap(32, 48);
-
-        Assert.Throws<OperationCanceledException>(
-            () => recognizer.GetTextLines([crop], cancellationToken: cts.Token));
-    }
-
-    [Fact]
-    public void ClassifierObservesTheTokenPerCrop()
-    {
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        var classifier = new TextClassifier();   // see note above on disposal
-        using var crop = new SKBitmap(32, 48);
-
-        Assert.Throws<OperationCanceledException>(
-            () => classifier.GetAngles([crop], doAngle: true, mostAngle: false,
-                preserveAspectRatio: false, cancellationToken: cts.Token));
-
-        // The no-angle path does no work, so it has nothing to interrupt and must not throw.
-        var angles = classifier.GetAngles([crop], doAngle: false, mostAngle: false,
-            preserveAspectRatio: false, cancellationToken: cts.Token);
-        Assert.Single(angles);
-    }
-
-    /// <summary>
-    ///     Invokes the handler inline. <see cref="Progress{T}" /> posts to a synchronization context,
-    ///     so with none installed its reports land on the thread pool and a test could assert against
-    ///     a list that has not filled yet — passing whether or not anything was ever reported.
-    /// </summary>
-    private sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
-    {
-        public void Report(T value) => handler(value);
-    }
-
-    [Fact]
-    public void ProgressIsReportedOncePerRecognisedLine()
-    {
-        var reports = new List<(int Completed, int Total)>();
-        using var originSrc = LoadImage("en_rec.jpg");
-
-        var result = Engine.Value.Detect(originSrc, RapidOcrOptions.Default,
-            new SyncProgress<(int Completed, int Total)>(reports.Add),
-            CancellationToken.None);
-
-        Assert.NotEmpty(reports);
-
-        // One report per detected line, counting up, with a total that never moves.
-        var total = reports[0].Total;
-        Assert.Equal(total, reports.Count);
-        Assert.Equal(Enumerable.Range(1, total), reports.Select(r => r.Completed));
-        Assert.All(reports, r => Assert.Equal(total, r.Total));
-
-        // Detected lines are what progress counts; blocks can be fewer, since recognition drops
-        // those below the text-score threshold.
-        Assert.True(total >= result.TextBlocks.Length);
-    }
-
-    [Fact(Skip = TimingSkip)]
-    public async Task DetectBoxesCancelsInsideTheDetectorRun()
-    {
-        // The case that used to be impossible. Detection is a single ONNX run over the whole
-        // page, and the token was read on the way in and then not again until the run had
-        // returned. ORT polls RunOptions.Terminate once per kernel, so the run now gives up where
-        // it stands.
-        //
-        // Run against the few-box image, where the run is most of the detector stage, and sweep
-        // rather than aim at one point: the ORT failure carried inside the cancellation is proof
-        // the delay reached the running inference, and one of these lands there.
-        //
-        // That carried failure is the second thing pinned here. OrtRun translates any ORT
-        // exception into a cancellation whenever the token happens to be cancelled, so a genuine
-        // model or shape error coinciding with a timeout would otherwise disappear without trace —
-        // the stages' own `when (ex is not OperationCanceledException)` filters rethrow before
-        // their diagnostic write. Keeping it as InnerException is what leaves it diagnosable.
-        var engine = Engine.Value;
-        using var originSrc = LoadImage(FewBoxImage);
-
-        var warmMs = MeasureWarm(engine, originSrc);
-
-        var inners = await SweepCancellations(engine, originSrc,
-            f => TimeSpan.FromMilliseconds(warmMs * f),
-            [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]);
-
-        AssertReachedTerminatePath(inners, "Detection");
-    }
-
-    [Fact(Skip = TimingSkip)]
-    public async Task DetectBoxesCancelsInsideTheDetectorRunOnASingleThreadedSession()
-    {
-        // The configuration that decides the whole design. ORT's own RunAsync refuses a session
-        // whose intra-op pool has fewer than two threads, so had cancellation been built on it,
-        // InitModels(numThread: 1) would have lost cancellation altogether — silently, since
-        // nothing else about the call changes. RunOptions.Terminate has no such requirement: the
-        // executor checks the flag as it walks the graph, on whichever thread is walking it, so a
-        // single-threaded session cancels exactly like a parallel one.
-        using var ocr = new RapidOcr();
-        ocr.InitModels(numThread: 1);
-
-        // Same few-box image as above, and doubly suited here: at one thread the inference loses
-        // its parallelism while the Skia preprocessing largely keeps its own, so the run takes an
-        // even larger share of the call than it does on the shared engine.
-        using var originSrc = LoadImage(FewBoxImage);
-
-        var warmMs = MeasureWarm(ocr, originSrc);
-
-        var inners = await SweepCancellations(ocr, originSrc,
-            f => TimeSpan.FromMilliseconds(warmMs * f),
-            [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]);
-
-        AssertReachedTerminatePath(inners, "A single-threaded session");
-    }
 
     /// <summary>
     ///     For the test that pins cancellation reaching the ONNX run. 2500x1406, and — the part that
@@ -238,31 +67,288 @@ public class CancellationTest
     private const string TimedImage = "2108.11480_1_very_large.png";
 
     /// <summary>
+    ///     Measured once for the class: several warm calls plus a full pipeline pass are not cheap on
+    ///     an image this size, and every test placing a delay wants the same two numbers.
+    /// </summary>
+    private static readonly Lazy<DetectorTiming> Timing = new(() => MeasureDetector(Engine.Value));
+
+    /// <summary>
+    ///     Comfortably below the cost of the work these tests require to be skipped — preprocessing
+    ///     is around 900ms on the timed image and decoding it around 250ms — and comfortably above
+    ///     the nothing a cancelled call should actually do.
+    /// </summary>
+    private static readonly TimeSpan ImmediatelyEnough = TimeSpan.FromMilliseconds(200);
+    #endregion
+
+    #region LoadImage
+    /// <summary>
+    ///     Loads a test image from the images directory.
+    /// </summary>
+    private static SKBitmap LoadImage(string name)
+    {
+        var path = Path.Combine("images", name);
+        Assert.True(File.Exists(path));
+        return SKBitmap.Decode(path);
+    }
+    #endregion
+
+    #region DetectThrowsWhenAlreadyCancelled
+    /// <summary>
+    ///     Verifies that recognition rejects an already-cancelled token.
+    /// </summary>
+    [Fact]
+    public void DetectThrowsWhenAlreadyCancelled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        using var originSrc = LoadImage("en_rec.jpg");
+
+        Assert.Throws<OperationCanceledException>(
+            () => Engine.Value.Detect(originSrc, RapidOcrOptions.Default, cancellationToken: cts.Token));
+    }
+
+    #endregion
+
+    #region DetectBoxesThrowsWhenAlreadyCancelled
+    /// <summary>
+    ///     Verifies that box detection rejects an already-cancelled token.
+    /// </summary>
+    [Fact]
+    public void DetectBoxesThrowsWhenAlreadyCancelled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        using var originSrc = LoadImage("en_rec.jpg");
+
+        Assert.Throws<OperationCanceledException>(
+            () => Engine.Value.DetectBoxes(originSrc, RapidOcrOptions.Default, cts.Token));
+    }
+
+    #endregion
+
+    #region DetectStopsBetweenCropsOnceCancelled
+    /// <summary>
+    ///     Checks cancellation during recognition does not produce a corrupt partial result.
+    /// </summary>
+    [Fact]
+    public void DetectStopsBetweenCropsOnceCancelled()
+    {
+        // Cancelled from another thread while the page is being recognised, which is the case the
+        // token exists for: recognition is one inference per detected line, so the call returns
+        // after the line in flight rather than after the whole page.
+        using var cts = new CancellationTokenSource();
+        using var originSrc = LoadImage("en_rec.jpg");
+
+        cts.CancelAfter(TimeSpan.FromMilliseconds(1));
+
+        try
+        {
+            var result = Engine.Value.Detect(originSrc, RapidOcrOptions.Default, cancellationToken: cts.Token);
+
+            // Fast machine, small image: the page can legitimately finish before the timer fires.
+            // Completing is a valid outcome; producing a partial or corrupt result is not.
+            Assert.NotNull(result.TextBlocks);
+        }
+        catch (OperationCanceledException)
+        {
+            // The outcome under test.
+        }
+    }
+
+    #endregion
+
+    #region RecognizerObservesTheTokenPerCrop
+    /// <summary>
+    ///     Verifies the recognizer checks cancellation before each crop.
+    /// </summary>
+    [Fact]
+    public void RecognizerObservesTheTokenPerCrop()
+    {
+        // Pinned at the stage rather than through Detect, because Detect's own boundary checks
+        // would throw first and hide whether the per-crop check exists at all. The token is
+        // tested before the crop is touched, so no model needs to be loaded.
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        // Not disposed: Dispose() on an instance that never had InitModel called throws, which
+        // is unrelated to what this pins, and an uninitialised stage holds no native handle.
+        var recognizer = new TextRecognizer();
+        using var crop = new SKBitmap(32, 48);
+
+        Assert.Throws<OperationCanceledException>(
+            () => recognizer.GetTextLines([crop], cancellationToken: cts.Token));
+    }
+
+    #endregion
+
+    #region ClassifierObservesTheTokenPerCrop
+    /// <summary>
+    ///     Verifies classifier cancellation and the no-angle path.
+    /// </summary>
+    [Fact]
+    public void ClassifierObservesTheTokenPerCrop()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var classifier = new TextClassifier();   // see note above on disposal
+        using var crop = new SKBitmap(32, 48);
+
+        Assert.Throws<OperationCanceledException>(
+            () => classifier.GetAngles([crop], doAngle: true, mostAngle: false,
+                preserveAspectRatio: false, cancellationToken: cts.Token));
+
+        // The no-angle path does no work, so it has nothing to interrupt and must not throw.
+        var angles = classifier.GetAngles([crop], doAngle: false, mostAngle: false,
+            preserveAspectRatio: false, cancellationToken: cts.Token);
+        Assert.Single(angles);
+    }
+
+    #endregion
+
+    /// <summary>
+    ///     Invokes the handler inline. <see cref="Progress{T}" /> posts to a synchronization context,
+    ///     so with none installed its reports land on the thread pool and a test could assert against
+    ///     a list that has not filled yet — passing whether or not anything was ever reported.
+    /// </summary>
+    /// <param name="handler">Handler invoked for each progress report.</param>
+    private sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
+    {
+        #region Report
+        /// <summary>
+        ///     Invokes the progress handler synchronously.
+        /// </summary>
+        public void Report(T value) => handler(value);
+        #endregion
+    }
+
+    #region ProgressIsReportedOncePerRecognisedLine
+    /// <summary>
+    ///     Verifies progress is reported once for every recognized line.
+    /// </summary>
+    [Fact]
+    public void ProgressIsReportedOncePerRecognisedLine()
+    {
+        var reports = new List<(int Completed, int Total)>();
+        using var originSrc = LoadImage("en_rec.jpg");
+
+        var result = Engine.Value.Detect(originSrc, RapidOcrOptions.Default,
+            new SyncProgress<(int Completed, int Total)>(reports.Add),
+            CancellationToken.None);
+
+        Assert.NotEmpty(reports);
+
+        // One report per detected line, counting up, with a total that never moves.
+        var total = reports[0].Total;
+        Assert.Equal(total, reports.Count);
+        Assert.Equal(Enumerable.Range(1, total), reports.Select(r => r.Completed));
+        Assert.All(reports, r => Assert.Equal(total, r.Total));
+
+        // Detected lines are what progress counts; blocks can be fewer, since recognition drops
+        // those below the text-score threshold.
+        Assert.True(total >= result.TextBlocks.Length);
+    }
+
+    #endregion
+
+    #region DetectBoxesCancelsInsideTheDetectorRun
+    /// <summary>
+    ///     Verifies cancellation can interrupt an active detector inference.
+    /// </summary>
+    [Fact(Skip = TimingSkip)]
+    public async Task DetectBoxesCancelsInsideTheDetectorRun()
+    {
+        // The case that used to be impossible. Detection is a single ONNX run over the whole
+        // page, and the token was read on the way in and then not again until the run had
+        // returned. ORT polls RunOptions.Terminate once per kernel, so the run now gives up where
+        // it stands.
+        //
+        // Run against the few-box image, where the run is most of the detector stage, and sweep
+        // rather than aim at one point: the ORT failure carried inside the cancellation is proof
+        // the delay reached the running inference, and one of these lands there.
+        //
+        // That carried failure is the second thing pinned here. OrtRun translates any ORT
+        // exception into a cancellation whenever the token happens to be cancelled, so a genuine
+        // model or shape error coinciding with a timeout would otherwise disappear without trace —
+        // the stages' own `when (ex is not OperationCanceledException)` filters rethrow before
+        // their diagnostic write. Keeping it as InnerException is what leaves it diagnosable.
+        var engine = Engine.Value;
+        using var originSrc = LoadImage(FewBoxImage);
+
+        var warmMs = MeasureWarm(engine, originSrc);
+
+        var inners = await SweepCancellations(engine, originSrc,
+            f => TimeSpan.FromMilliseconds(warmMs * f),
+            [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]);
+
+        AssertReachedTerminatePath(inners, "Detection");
+    }
+
+    #endregion
+
+    #region DetectBoxesCancelsInsideTheDetectorRunOnASingleThreadedSession
+    /// <summary>
+    ///     Verifies detector inference can be cancelled in a single-threaded session.
+    /// </summary>
+    [Fact(Skip = TimingSkip)]
+    public async Task DetectBoxesCancelsInsideTheDetectorRunOnASingleThreadedSession()
+    {
+        // The configuration that decides the whole design. ORT's own RunAsync refuses a session
+        // whose intra-op pool has fewer than two threads, so had cancellation been built on it,
+        // InitModels(numThread: 1) would have lost cancellation altogether — silently, since
+        // nothing else about the call changes. RunOptions.Terminate has no such requirement: the
+        // executor checks the flag as it walks the graph, on whichever thread is walking it, so a
+        // single-threaded session cancels exactly like a parallel one.
+        using var ocr = new RapidOcr();
+        ocr.InitModels(numThread: 1);
+
+        // Same few-box image as above, and doubly suited here: at one thread the inference loses
+        // its parallelism while the Skia preprocessing largely keeps its own, so the run takes an
+        // even larger share of the call than it does on the shared engine.
+        using var originSrc = LoadImage(FewBoxImage);
+
+        var warmMs = MeasureWarm(ocr, originSrc);
+
+        var inners = await SweepCancellations(ocr, originSrc,
+            f => TimeSpan.FromMilliseconds(warmMs * f),
+            [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]);
+
+        AssertReachedTerminatePath(inners, "A single-threaded session");
+    }
+
+    #endregion
+
+    /// <summary>
     ///     Where the two halves of a <see cref="RapidOcr.DetectBoxes(SKBitmap, RapidOcrOptions, CancellationToken)" />
     ///     call fall on this machine. The split matters: <c>PrepareDetectorInput</c> runs first and
     ///     has no cancellation check of its own, and on a large image it is most of the wall time —
     ///     about 900ms of 1150ms here. A delay expressed as a fraction of the total would land there
     ///     almost every time and never reach the inference it was meant to interrupt.
     /// </summary>
+    /// <param name="TotalMs">Total detection time in milliseconds.</param>
+    /// <param name="DetectorStageMs">Detector-stage time in milliseconds.</param>
     private readonly record struct DetectorTiming(long TotalMs, long DetectorStageMs)
     {
-        /// <summary>Preprocessing, before the detector stage begins.</summary>
+        #region Fields and Properties
+        /// <summary>
+        ///     Preprocessing, before the detector stage begins.
+        /// </summary>
         public long PreprocessMs => TotalMs - DetectorStageMs;
+        #endregion
 
+        #region IntoDetectorStage
         /// <summary>
         ///     A delay landing <paramref name="fraction" /> of the way through the detector stage —
         ///     the ONNX run and the contour work after it, which is the only interruptible part.
         /// </summary>
         public TimeSpan IntoDetectorStage(double fraction)
             => TimeSpan.FromMilliseconds(PreprocessMs + DetectorStageMs * fraction);
+        #endregion
     }
 
-    /// <summary>
-    ///     Measured once for the class: several warm calls plus a full pipeline pass are not cheap on
-    ///     an image this size, and every test placing a delay wants the same two numbers.
-    /// </summary>
-    private static readonly Lazy<DetectorTiming> Timing = new(() => MeasureDetector(Engine.Value));
-
+    #region MeasureWarm
     /// <summary>
     ///     Warms <paramref name="engine" /> on <paramref name="image" /> and returns the fastest of
     ///     several detections. The fastest, not one sample: deadlines are derived from this figure, and
@@ -284,6 +370,12 @@ public class CancellationTest
         return totalMs;
     }
 
+    #endregion
+
+    #region MeasureDetector
+    /// <summary>
+    ///     Measures total and detector-stage execution time on the timed image.
+    /// </summary>
     private static DetectorTiming MeasureDetector(RapidOcr engine)
     {
         using var image = LoadImage(TimedImage);
@@ -297,6 +389,9 @@ public class CancellationTest
         return new DetectorTiming(totalMs, (long)result.DbNetTime);
     }
 
+    #endregion
+
+    #region SweepCancellations
     /// <summary>
     ///     Cancels a <see cref="RapidOcr.DetectBoxesAsync(SKBitmap, RapidOcrOptions, CancellationToken)" />
     ///     at each of <paramref name="fractions" /> and collects the inner exception of every
@@ -327,6 +422,12 @@ public class CancellationTest
         return inners;
     }
 
+    #endregion
+
+    #region AssertReachedTerminatePath
+    /// <summary>
+    ///     Asserts that at least one cancellation interrupted ONNX inference.
+    /// </summary>
     private static void AssertReachedTerminatePath(List<Exception?> inners, string what)
     {
         Assert.True(inners.Any(i => i is OnnxRuntimeException),
@@ -335,6 +436,12 @@ public class CancellationTest
             $"[{string.Join(", ", inners.Select(i => i?.GetType().Name ?? "null"))}]");
     }
 
+    #endregion
+
+    #region DetectBoxesDoesNotReturnAResultProducedAfterCancellation
+    /// <summary>
+    ///     Verifies detector work does not continue to a result after cancellation.
+    /// </summary>
     [Fact(Skip = TimingSkip)]
     public async Task DetectBoxesDoesNotReturnAResultProducedAfterCancellation()
     {
@@ -390,13 +497,12 @@ public class CancellationTest
         }
     }
 
-    /// <summary>
-    ///     Comfortably below the cost of the work these tests require to be skipped — preprocessing
-    ///     is around 900ms on the timed image and decoding it around 250ms — and comfortably above
-    ///     the nothing a cancelled call should actually do.
-    /// </summary>
-    private static readonly TimeSpan ImmediatelyEnough = TimeSpan.FromMilliseconds(200);
+    #endregion
 
+    #region DetectWithAnAlreadyCancelledTokenSkipsPreprocessing
+    /// <summary>
+    ///     Verifies that an already-cancelled recognition skips image preprocessing.
+    /// </summary>
     [Fact(Skip = ElapsedSkip)]
     public void DetectWithAnAlreadyCancelledTokenSkipsPreprocessing()
     {
@@ -420,6 +526,12 @@ public class CancellationTest
             $"Took {sw.ElapsedMilliseconds}ms to refuse a cancelled call, so the preprocessing ran first.");
     }
 
+    #endregion
+
+    #region DetectFromPathWithAnAlreadyCancelledTokenSkipsDecoding
+    /// <summary>
+    ///     Verifies cancelled path-based recognition skips image decoding.
+    /// </summary>
     [Fact(Skip = ElapsedSkip)]
     public void DetectFromPathWithAnAlreadyCancelledTokenSkipsDecoding()
     {
@@ -441,6 +553,12 @@ public class CancellationTest
             $"Took {sw.ElapsedMilliseconds}ms to refuse a cancelled call, so the image was decoded first.");
     }
 
+    #endregion
+
+    #region DetectBoxesFromPathWithAnAlreadyCancelledTokenSkipsDecoding
+    /// <summary>
+    ///     Verifies cancelled path-based detection skips image decoding.
+    /// </summary>
     [Fact(Skip = ElapsedSkip)]
     public void DetectBoxesFromPathWithAnAlreadyCancelledTokenSkipsDecoding()
     {
@@ -459,6 +577,12 @@ public class CancellationTest
             $"Took {sw.ElapsedMilliseconds}ms to refuse a cancelled call, so the image was decoded first.");
     }
 
+    #endregion
+
+    #region CancellableButUncancelledTokenChangesNoBoxes
+    /// <summary>
+    ///     Verifies an uncancelled cancellable token leaves detected boxes unchanged.
+    /// </summary>
     [Fact]
     public void CancellableButUncancelledTokenChangesNoBoxes()
     {
@@ -481,6 +605,12 @@ public class CancellationTest
         }
     }
 
+    #endregion
+
+    #region CancellableButUncancelledTokenChangesNoText
+    /// <summary>
+    ///     Verifies an uncancelled cancellable token leaves recognized text unchanged.
+    /// </summary>
     [Fact]
     public void CancellableButUncancelledTokenChangesNoText()
     {
@@ -496,6 +626,12 @@ public class CancellationTest
         Assert.Equal(fastPath.StrRes, runOptionsPath.StrRes);
     }
 
+    #endregion
+
+    #region UncancelledTokenChangesNothing
+    /// <summary>
+    ///     Verifies the default token preserves detection results.
+    /// </summary>
     [Fact]
     public void UncancelledTokenChangesNothing()
     {
@@ -510,4 +646,5 @@ public class CancellationTest
         Assert.Equal(withoutToken.TextBlocks.Length, withToken.TextBlocks.Length);
         for (var i = 0; i < withoutToken.TextBlocks.Length; i++) Assert.Equal(withoutToken.TextBlocks[i].Text, withToken.TextBlocks[i].Text);
     }
+    #endregion
 }

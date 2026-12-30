@@ -17,6 +17,10 @@ namespace RapidOcrNet.Benchmarks;
 /// </remarks>
 internal static class ExecutionProviders
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Name used to register the WebGPU execution provider library.
+    /// </summary>
     private const string WebGpuLibraryRegistrationName = "webgpu_ep";
 
     /// <summary>
@@ -28,8 +32,13 @@ internal static class ExecutionProviders
     /// </summary>
     public const string AdapterEnvironmentVariable = "RAPIDOCR_BENCH_WEBGPU_ADAPTER";
 
-    private static readonly Lazy<OrtEpDevice> s_webGpuDevice = new(RegisterAndFindWebGpuDevice);
+    /// <summary>
+    ///     Lazily registered and selected WebGPU device.
+    /// </summary>
+    private static readonly Lazy<OrtEpDevice> SWebGpuDevice = new(RegisterAndFindWebGpuDevice);
+    #endregion
 
+    #region IsWebGpuAvailable
     /// <summary>
     /// True when the WebGPU plugin EP loaded and reported a usable adapter. Checked before
     /// running the WebGPU arm so an unsupported machine fails with an explanation instead
@@ -39,7 +48,7 @@ internal static class ExecutionProviders
     {
         try
         {
-            _ = s_webGpuDevice.Value;
+            _ = SWebGpuDevice.Value;
             error = null;
             return true;
         }
@@ -50,16 +59,24 @@ internal static class ExecutionProviders
         }
     }
 
+    #endregion
+
+    #region WebGpuDevices
     /// <summary>
     /// Every adapter the WebGPU plugin EP offers, in the order ONNX Runtime returns them.
     /// </summary>
     public static IReadOnlyList<OrtEpDevice> WebGpuDevices()
     {
-        _ = s_webGpuDevice.Value; // forces the one-time library registration
+        _ = SWebGpuDevice.Value; // forces the one-time library registration
         return WebGpuDevices(OrtEnv.Instance(), WebGpuEp.GetEpName());
     }
 
-    /// <summary>Describes one adapter in a single line.</summary>
+    #endregion
+
+    #region Describe
+    /// <summary>
+    ///     Describes one adapter in a single line.
+    /// </summary>
     public static string Describe(OrtEpDevice device)
     {
         var hardware = device.HardwareDevice;
@@ -71,13 +88,19 @@ internal static class ExecutionProviders
         return $"{hardware.Type} '{name}' ({hardware.Vendor})";
     }
 
+    #endregion
+
+    #region DescribeWebGpuDevice
     /// <summary>
     /// Describes the adapter the plugin EP selected. Worth printing with any result: on a
     /// laptop with switchable graphics the EP may well have picked the integrated GPU, and
     /// a number measured there says nothing about the discrete one.
     /// </summary>
-    public static string DescribeWebGpuDevice() => Describe(s_webGpuDevice.Value);
+    public static string DescribeWebGpuDevice() => Describe(SWebGpuDevice.Value);
 
+    #endregion
+
+    #region Create
     /// <summary>
     /// Creates session options for <paramref name="kind"/>. The caller owns the returned
     /// instance and must dispose it once the sessions have been created - ONNX Runtime
@@ -134,7 +157,7 @@ internal static class ExecutionProviders
                 // a consumer would ship, and why the win can be partial.
                 options.AppendExecutionProvider(
                     OrtEnv.Instance(),
-                    [s_webGpuDevice.Value],
+                    [SWebGpuDevice.Value],
                     new Dictionary<string, string>());
             }
             catch
@@ -147,6 +170,9 @@ internal static class ExecutionProviders
         return options;
     }
 
+    #endregion
+
+    #region CreatePerModel
     /// <summary>
     /// Creates per-model session options for <paramref name="layout"/>. Every slot is filled
     /// explicitly, each from <see cref="Create"/>, so graph optimization and thread counts
@@ -190,6 +216,12 @@ internal static class ExecutionProviders
         }
     }
 
+    #endregion
+
+    #region RegisterAndFindWebGpuDevice
+    /// <summary>
+    ///     Registers the WebGPU plugin and selects a matching device.
+    /// </summary>
     private static OrtEpDevice RegisterAndFindWebGpuDevice()
     {
         var env = OrtEnv.Instance();
@@ -232,6 +264,12 @@ internal static class ExecutionProviders
             "means an outdated GPU driver; on Linux, a missing Vulkan loader (libvulkan.so.1).");
     }
 
+    #endregion
+
+    #region WebGpuDevices
+    /// <summary>
+    ///     Finds the devices exposed by a named execution provider.
+    /// </summary>
     private static List<OrtEpDevice> WebGpuDevices(OrtEnv env, string epName)
     {
         var devices = new List<OrtEpDevice>();
@@ -245,4 +283,5 @@ internal static class ExecutionProviders
 
         return devices;
     }
+    #endregion
 }

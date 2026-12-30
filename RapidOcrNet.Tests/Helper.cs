@@ -2,8 +2,15 @@
 
 namespace RapidOcrNet.Tests;
 
+/// <summary>
+///     Provides visual debugging helpers for OCR tests.
+/// </summary>
 internal static class Helper
 {
+    #region VisualDebugBbox
+    /// <summary>
+    ///     Draws text and word bounding boxes over an image and writes it as a PNG.
+    /// </summary>
     public static void VisualDebugBbox(string output, SKBitmap image, OcrResult ocrResult)
     {
         // Visual bounding boxes check
@@ -37,4 +44,5 @@ internal static class Helper
             image.Encode(fs, SKEncodedImageFormat.Png, 100);
         }
     }
+    #endregion
 }

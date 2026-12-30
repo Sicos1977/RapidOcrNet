@@ -4,26 +4,58 @@ using SkiaSharp;
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Classifies the orientation of cropped text lines.
+/// </summary>
 public sealed class TextClassifier : IDisposable
 {
-    // Legacy fallback geometry, used when the model declares dynamic H/W (the
-    // PP-OCRv4 ch_ppocr_mobile_v2.0 cls exports input [-1,3,-1,-1]).
+    #region Fields
+    /// <summary>
+    ///     Fallback width for models with dynamic input dimensions.
+    /// </summary>
     private const int DefaultAngleDstWidth = 192;
+    /// <summary>
+    ///     Fallback height for models with dynamic input dimensions.
+    /// </summary>
     private const int DefaultAngleDstHeight = 48;
+    /// <summary>
+    ///     Number of orientation classes.
+    /// </summary>
     private const int AngleCols = 2;
 
+    /// <summary>
+    ///     Pixel-space normalization means.
+    /// </summary>
     private static readonly float[] MeanValues = [127.5F, 127.5F, 127.5F];
+    /// <summary>
+    ///     Inverse pixel-space normalization standard deviations.
+    /// </summary>
     private static readonly float[] NormValues = [1.0F / 127.5F, 1.0F / 127.5F, 1.0F / 127.5F];
 
-    // Resolved from the loaded model's input metadata in InitModel. The PP-OCRv5
-    // ch_PP-LCNet_x0_25_textline_ori cls exports a fixed input [-1,3,80,160], so we
-    // must feed 80x160; older dynamic-shape cls models keep the 48x192 default.
+    // Fixed dimensions come from model metadata; dynamic models use the fallback dimensions.
+    /// <summary>
+    ///     Input width required by the classifier.
+    /// </summary>
     private int _angleDstWidth = DefaultAngleDstWidth;
+    /// <summary>
+    ///     Input height required by the classifier.
+    /// </summary>
     private int _angleDstHeight = DefaultAngleDstHeight;
 
+    /// <summary>
+    ///     Loaded classifier inference session.
+    /// </summary>
     private InferenceSession _angleNet;
+    /// <summary>
+    ///     Name of the classifier input tensor.
+    /// </summary>
     private string _inputName;
+    #endregion
 
+    #region InitModel
+    /// <summary>
+    ///     Loads the classifier model with the specified session options.
+    /// </summary>
     public void InitModel(string path, SessionOptions op)
     {
         if (!File.Exists(path)) throw new FileNotFoundException($"Classifier model file does not exist: '{path}'.");
@@ -41,13 +73,23 @@ public sealed class TextClassifier : IDisposable
             if (dims[3] > 0) _angleDstWidth = dims[3];
         }
     }
+    #endregion
 
+    #region InitModel
+    /// <summary>
+    ///     Loads the classifier model with default session options.
+    /// </summary>
     public void InitModel(string path, int numThread)
     {
         using var sessionOptions = RapidOcr.GetDefaultSessionOptions(numThread);
         InitModel(path, sessionOptions);
     }
+    #endregion
 
+    #region GetAngles
+    /// <summary>
+    ///     Classifies the orientation of each crop, optionally using the majority orientation.
+    /// </summary>
     /// <param name="cancellationToken">
     ///     Observed between crops and, via <see cref="RunOptions.Terminate" />, within each crop's own
     ///     inference. Only meaningful when <paramref name="doAngle" /> is set; the no-angle path does
@@ -89,9 +131,19 @@ public sealed class TextClassifier : IDisposable
 
         return angles;
     }
+    #endregion
 
+    #region GetAngle
+    /// <summary>
+    ///     Classifies a crop using the default preprocessing.
+    /// </summary>
     public Angle GetAngle(SKBitmap src) => GetAngle(src, preserveAspectRatio: false);
+    #endregion
 
+    #region GetAngle
+    /// <summary>
+    ///     Classifies a crop using the specified preprocessing.
+    /// </summary>
     /// <param name="cancellationToken">
     ///     Observed before the run and, through <see cref="RunOptions.Terminate" />, during it.
     /// </param>
@@ -153,7 +205,7 @@ public sealed class TextClassifier : IDisposable
             if (outputTensor.AsTensor<float>() is DenseTensor<float> dt)
                 outputData = dt.Buffer.Span;
             else
-                outputData = [.. outputTensor.AsEnumerable<float>()];
+                outputData = outputTensor.AsEnumerable<float>().ToArray();
 
             var angle = ScoreToAngle(outputData, AngleCols);
             angle.Time = (float)sw.ElapsedMilliseconds;
@@ -167,7 +219,12 @@ public sealed class TextClassifier : IDisposable
 
         return new Angle { Time = (float)sw.ElapsedMilliseconds };
     }
+    #endregion
 
+    #region ScoreToAngle
+    /// <summary>
+    ///     Selects the orientation with the highest classifier score.
+    /// </summary>
     private static Angle ScoreToAngle(ReadOnlySpan<float> srcData, int angleColumns)
     {
         var angleIndex = 0;
@@ -189,10 +246,16 @@ public sealed class TextClassifier : IDisposable
             Score = maxValue
         };
     }
+    #endregion
 
+    #region Dispose
+    /// <summary>
+    ///     Releases the classifier inference session.
+    /// </summary>
     public void Dispose()
     {
         // See TextRecognizer.Dispose: null until InitModel has run.
         _angleNet?.Dispose();
     }
+    #endregion
 }

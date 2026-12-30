@@ -2,8 +2,15 @@
 
 namespace RapidOcrNet.ConsoleApp;
 
+/// <summary>
+///     Runs the OCR console example.
+/// </summary>
 internal class Program
 {
+    #region Main
+    /// <summary>
+    ///     Loads the default models and processes the supplied images.
+    /// </summary>
     static void Main(string[] args)
     {
         if (args.Length == 0)
@@ -29,7 +36,12 @@ internal class Program
 
         Console.WriteLine("Bye, RapidOcrNet!");
     }
+    #endregion
 
+    #region ProcessImage
+    /// <summary>
+    ///     Recognizes one image and writes its annotated bounding boxes to a PNG.
+    /// </summary>
     static void ProcessImage(RapidOcr ocrEngin, string targetImg)
     {
         Console.WriteLine($"Processing {targetImg}");
@@ -75,5 +87,6 @@ internal class Program
             }
         }
     }
+    #endregion
 }
 

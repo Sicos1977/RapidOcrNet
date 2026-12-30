@@ -15,23 +15,34 @@ namespace RapidOcrNet.Tests;
 /// </remarks>
 public class RecParallelTest
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Lazily initialized pipeline using the v6 small models.
+    /// </summary>
     private static readonly Lazy<RapidOcr> V6SmallEngine = new(() =>
     {
         var ocr = new RapidOcr();
-        ocr.InitModels(RapidOcrModelSet.PPOCRv6Small);
+        ocr.InitModels(RapidOcrModelSet.PpocRv6Small);
         return ocr;
     });
+    #endregion
 
-    /// <summary>The default must stay on the serial path.</summary>
+    #region DefaultOptionsRunSerially
+    /// <summary>
+    ///     The default must stay on the serial path.
+    /// </summary>
     [Fact]
     public void DefaultOptionsRunSerially()
     {
         Assert.Equal(1, RapidOcrOptions.Default.RecMaxDegreeOfParallelism);
         Assert.Equal(1, RapidOcrOptions.PythonCompat.RecMaxDegreeOfParallelism);
-        Assert.Equal(1, RapidOcrOptions.PPOCRv6.RecMaxDegreeOfParallelism);
+        Assert.Equal(1, RapidOcrOptions.PpocRv6.RecMaxDegreeOfParallelism);
         Assert.Equal(1, new RapidOcrOptions().RecMaxDegreeOfParallelism);
     }
 
+    #endregion
+
+    #region ParallelRecognitionIsOutputNeutral
     /// <summary>
     ///     The whole claim, on the page with the most crops to race: text, per-character scores and
     ///     the word polygons derived from CTC columns must all come back identical. Scores are
@@ -50,7 +61,7 @@ public class RecParallelTest
 
         using var originSrc = SKBitmap.Decode(path);
 
-        var serialOptions = RapidOcrOptions.PPOCRv6 with { ReturnWordBox = true };
+        var serialOptions = RapidOcrOptions.PpocRv6 with { ReturnWordBox = true };
 
         var expected = V6SmallEngine.Value.Detect(originSrc, serialOptions);
         var actual = V6SmallEngine.Value.Detect(originSrc,
@@ -86,6 +97,9 @@ public class RecParallelTest
         }
     }
 
+    #endregion
+
+    #region ParallelRecognitionPreservesDetectionOrder
     /// <summary>
     ///     Results are scattered into their own index, so detection order has to survive whatever
     ///     order the crops actually finish in. A completion-ordered implementation would pass a
@@ -100,9 +114,9 @@ public class RecParallelTest
 
         using var originSrc = SKBitmap.Decode(path);
 
-        var serial = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PPOCRv6);
+        var serial = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PpocRv6);
         var parallel = V6SmallEngine.Value.Detect(originSrc,
-            RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = 8 });
+            RapidOcrOptions.PpocRv6 with { RecMaxDegreeOfParallelism = 8 });
 
         Assert.NotEmpty(serial.TextBlocks);
         Assert.Equal(serial.TextBlocks.Length, parallel.TextBlocks.Length);
@@ -114,6 +128,9 @@ public class RecParallelTest
         }
     }
 
+    #endregion
+
+    #region OutOfRangeParallelismThrows
     /// <summary>
     ///     Values <see cref="ParallelOptions" /> would reject are refused at the caller rather than
     ///     coerced into something it accepts. Silently substituting a degree nobody asked for would
@@ -129,7 +146,7 @@ public class RecParallelTest
     public void OutOfRangeParallelismThrows(int dop)
     {
         var fromOptions = Assert.Throws<ArgumentOutOfRangeException>(
-            () => RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = dop });
+            () => RapidOcrOptions.PpocRv6 with { RecMaxDegreeOfParallelism = dop });
         Assert.Equal(nameof(RapidOcrOptions.RecMaxDegreeOfParallelism), fromOptions.ParamName);
 
         // Validated before any crop is touched, so an uninitialised recognizer is enough to
@@ -143,6 +160,9 @@ public class RecParallelTest
         Assert.Equal("maxDegreeOfParallelism", fromRecognizer.ParamName);
     }
 
+    #endregion
+
+    #region ParallelProgressCountsEveryCropOnceInOrder
     /// <summary>
     ///     Progress must account for every crop exactly once <i>and</i> arrive in ascending order,
     ///     even though the reports now come from several threads. The counter behind it is shared
@@ -173,7 +193,7 @@ public class RecParallelTest
         var progress = new SynchronousProgress<(int Completed, int Total)>(reports.Enqueue);
 
         var result = V6SmallEngine.Value.Detect(originSrc,
-            RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = 8 }, progress);
+            RapidOcrOptions.PpocRv6 with { RecMaxDegreeOfParallelism = 8 }, progress);
 
         Assert.NotEmpty(result.TextBlocks);
 
@@ -188,6 +208,9 @@ public class RecParallelTest
         Assert.Equal(Enumerable.Range(1, total), completed);
     }
 
+    #endregion
+
+    #region ParallelRecognitionSurfacesCancellationDirectly
     /// <summary>
     ///     Cancelling must still surface as <see cref="OperationCanceledException" /> from the
     ///     parallel path, not as the <see cref="AggregateException" /> a naive
@@ -209,6 +232,9 @@ public class RecParallelTest
             () => recognizer.GetTextLines([first, second], 4, null, cts.Token));
     }
 
+    #endregion
+
+    #region ParallelRecognitionDoesNotWrapExceptions
     /// <summary>
     ///     A degree of parallelism is a performance knob, so it must not change what a caller has to
     ///     catch. A progress handler that throws is the one failure a caller can inject without a
@@ -230,18 +256,26 @@ public class RecParallelTest
             _ => throw new InvalidOperationException("thrown by the progress handler"));
 
         var ex = Assert.Throws<InvalidOperationException>(() => V6SmallEngine.Value.Detect(
-            originSrc, RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = 8 }, progress));
+            originSrc, RapidOcrOptions.PpocRv6 with { RecMaxDegreeOfParallelism = 8 }, progress));
 
         Assert.Equal("thrown by the progress handler", ex.Message);
     }
+
+    #endregion
 
     /// <summary>
     ///     <see cref="Progress{T}" /> posts to a synchronization context, which a test has none of,
     ///     so its callbacks would arrive on the thread pool after the assertions had run. This
     ///     invokes the handler inline instead, on whichever worker reported.
     /// </summary>
+    /// <param name="handler">Handler invoked for each progress report.</param>
     private sealed class SynchronousProgress<T>(Action<T> handler) : IProgress<T>
     {
+        #region Report
+        /// <summary>
+        ///     Invokes the progress handler on the reporting thread.
+        /// </summary>
         public void Report(T value) => handler(value);
+        #endregion
     }
 }

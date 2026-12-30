@@ -2,8 +2,15 @@ using SkiaSharp;
 
 namespace RapidOcrNet.Tests;
 
+/// <summary>
+///     Verifies recognition and bounding boxes with the bundled PP-OCRv5 Latin models.
+/// </summary>
 public class OcrTestV5Latin
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Images and expected word-level recognition results.
+    /// </summary>
     public static IEnumerable<object[]> ImagesWords =>
     [
         [
@@ -99,6 +106,9 @@ public class OcrTestV5Latin
         ]
     ];
 
+    /// <summary>
+    ///     Images and expected text-block recognition results.
+    /// </summary>
     public static IEnumerable<object[]> Images =>
     [
         /*
@@ -286,6 +296,9 @@ public class OcrTestV5Latin
         ]
     ];
 
+    /// <summary>
+    ///     Tesseract test images and expected text-block results.
+    /// </summary>
     public static IEnumerable<object[]> TesseractImages =>
     [
         [
@@ -397,13 +410,21 @@ public class OcrTestV5Latin
         ]
     ];
 
+    /// <summary>
+    ///     Lazily initialized pipeline using the bundled v5 models.
+    /// </summary>
     private static readonly Lazy<RapidOcr> V5Engine = new(() =>
     {
         var ocr = new RapidOcr();
         ocr.InitModels();
         return ocr;
     });
+    #endregion
 
+    #region TesseractOcrTextBlock
+    /// <summary>
+    ///     Verifies recognized text blocks for Tesseract test images.
+    /// </summary>
     [Theory]
     [MemberData(nameof(TesseractImages))]
     public void TesseractOcrTextBlock(string path, string[] expected)
@@ -426,6 +447,12 @@ public class OcrTestV5Latin
         }
     }
 
+    #endregion
+
+    #region OcrTextBlock
+    /// <summary>
+    ///     Verifies recognized text blocks for the v5 test images.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Images))]
     public void OcrTextBlock(string path, string[] expected)
@@ -448,6 +475,12 @@ public class OcrTestV5Latin
         }
     }
 
+    #endregion
+
+    #region OcrWordBox
+    /// <summary>
+    ///     Verifies recognized words and the presence of word bounding boxes.
+    /// </summary>
     [Theory]
     [MemberData(nameof(ImagesWords))]
     public void OcrWordBox(string path, string[] expected)
@@ -473,7 +506,10 @@ public class OcrTestV5Latin
         }
     }
 
-    /// <summary>
+    #endregion
+
+    #region OcrLargeImageRescalesBoxesToOriginalSpace
+    /// <summary>   
     ///     img_11_large.jpg is img_11.jpg upscaled to 2500x1406. Its longest side (2500) exceeds
     ///     <see cref="RapidOcrOptions.MaxSideLen" /> (2000), so under the Python-style pipeline
     ///     (<see cref="RapidOcrOptions.PythonCompat" />, ImgResize == 0) Detect() downscales it via
@@ -530,6 +566,12 @@ public class OcrTestV5Latin
         }
     }
 
+    #endregion
+
+    #region NormalizedCentroid
+    /// <summary>
+    ///     Calculates a bounding box centroid normalized by image dimensions.
+    /// </summary>
     private static (double X, double Y) NormalizedCentroid(SKPointI[] points, int width, int height)
     {
         double cx = 0, cy = 0;
@@ -541,4 +583,5 @@ public class OcrTestV5Latin
 
         return (cx / points.Length / width, cy / points.Length / height);
     }
+    #endregion
 }

@@ -2,8 +2,12 @@
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Builds word and character boxes from recognized text-line geometry.
+/// </summary>
 internal static class CalRecBoxes
 {
+    #region Build
     /// <summary>
     ///     Build per-word (or per-char) polygons for a single recognized text line and map them
     ///     back to the original padded source-image coordinates.
@@ -43,7 +47,7 @@ internal static class CalRecBoxes
         {
             if (wordCols.Count <= 1) continue;
 
-            var total = (wordCols[wordCols.Count - 1] - wordCols[0]) * avgColWidth;
+            var total = (wordCols[^1] - wordCols[0]) * avgColWidth;
             charWidths.Add(total / (wordCols.Count - 1));
         }
 
@@ -120,7 +124,12 @@ internal static class CalRecBoxes
 
         return result;
     }
+    #endregion
 
+    #region BuildCellsForWord
+    /// <summary>
+    ///     Builds character cells in recognized-image coordinates.
+    /// </summary>
     private static List<SKPoint[]> BuildCellsForWord(List<int> wordCols, float avgCharWidth, float avgColWidth,
         int recImgWidth, int recImgHeight)
     {
@@ -138,7 +147,12 @@ internal static class CalRecBoxes
         cells.Sort((a, b) => a[0].X.CompareTo(b[0].X));
         return cells;
     }
+    #endregion
 
+    #region AdjustBoxOverlap
+    /// <summary>
+    ///     Splits overlaps between neighboring cells.
+    /// </summary>
     private static void AdjustBoxOverlap(List<(string text, float score, SKPoint[] cell)> cells)
     {
         for (var i = 0; i < cells.Count - 1; i++)
@@ -156,7 +170,12 @@ internal static class CalRecBoxes
             }
         }
     }
+    #endregion
 
+    #region ReverseMap
+    /// <summary>
+    ///     Maps recognized-image coordinates back to the padded source image.
+    /// </summary>
     private static SKPoint[] ReverseMap(SKPoint[] cell, in CropContext crop, bool cls180, int recImgWidth,
         int recImgHeight)
     {
@@ -219,7 +238,12 @@ internal static class CalRecBoxes
 
         return mapped;
     }
+    #endregion
 
+    #region ToPointI
+    /// <summary>
+    ///     Rounds floating-point coordinates to integer points.
+    /// </summary>
     private static SKPointI[] ToPointI(SKPoint[] points)
     {
         var result = new SKPointI[points.Length];
@@ -227,7 +251,9 @@ internal static class CalRecBoxes
 
         return result;
     }
+    #endregion
 
+    #region OrderPoints
     /// <summary>
     ///     Sort the four corners of a (possibly rotated) quad in TL, TR, BR, BL order.
     ///     Matches Python's CalRecBoxes.order_points behavior for typical (non-degenerate) cases.
@@ -272,7 +298,12 @@ internal static class CalRecBoxes
 
         return [pts[tl], pts[tr], pts[br], pts[bl]];
     }
+    #endregion
 
+    #region AverageRange
+    /// <summary>
+    ///     Computes the average of a range of confidence values.
+    /// </summary>
     private static float AverageRange(float[] values, int offset, int count)
     {
         if (count <= 0) return 0f;
@@ -282,7 +313,12 @@ internal static class CalRecBoxes
 
         return sum / count;
     }
+    #endregion
 
+    #region BuildWordInfo
+    /// <summary>
+    ///     Groups recognized characters and columns into words.
+    /// </summary>
     private static WordInfo BuildWordInfo(TextLine line)
     {
         var info = new WordInfo
@@ -354,7 +390,12 @@ internal static class CalRecBoxes
         info.Confs.AddRange(line.CharScores!);
         return info;
     }
+    #endregion
 
+    #region HasChineseChar
+    /// <summary>
+    ///     Checks whether the text contains a character in the supported CJK ranges.
+    /// </summary>
     private static bool HasChineseChar(string s)
     {
         for (var i = 0; i < s.Length; i++)
@@ -363,11 +404,17 @@ internal static class CalRecBoxes
 
         return false;
     }
+    #endregion
 
+    #region IsChineseChar
+    /// <summary>
+    ///     Checks whether a character belongs to the supported CJK ranges.
+    /// </summary>
     private static bool IsChineseChar(char c)
     {
         return (c >= '一' && c <= '鿿')   // CJK Unified Ideographs
             || (c >= '　' && c <= '〿')   // CJK punctuation
             || (c >= '＀' && c <= '￯');  // full-width forms
     }
+    #endregion
 }

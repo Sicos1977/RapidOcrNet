@@ -27,15 +27,38 @@ namespace RapidOcrNet.Benchmarks;
 [MemoryDiagnoser]
 public class NormalizeBenchmarks
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Gets or sets the dimensions of the benchmark image.
+    /// </summary>
     [ParamsSource(nameof(Sizes))]
     public (int Cols, int Rows) Size { get; set; }
 
-    public static IEnumerable<(int Cols, int Rows)> Sizes() => [(320, 48), (3956, 736)];
-
+    /// <summary>
+    ///     Input bitmap used by the benchmark.
+    /// </summary>
     private SKBitmap? _bitmap;
+    /// <summary>
+    ///     Pixel-space normalization means.
+    /// </summary>
     private static readonly float[] MeanValues = [127.5F, 127.5F, 127.5F];
+    /// <summary>
+    ///     Inverse pixel-space normalization standard deviations.
+    /// </summary>
     private static readonly float[] NormValues = [1.0F / 127.5F, 1.0F / 127.5F, 1.0F / 127.5F];
+    #endregion
 
+    #region Sizes
+    /// <summary>
+    ///     Returns representative recognizer and detector image dimensions.
+    /// </summary>
+    public static IEnumerable<(int Cols, int Rows)> Sizes() => [(320, 48), (3956, 736)];
+    #endregion
+
+    #region Setup
+    /// <summary>
+    ///     Creates deterministic image data and checks both implementations agree.
+    /// </summary>
     [GlobalSetup]
     public void Setup()
     {
@@ -54,9 +77,20 @@ public class NormalizeBenchmarks
         }
     }
 
+    #endregion
+
+    #region Cleanup
+    /// <summary>
+    ///     Disposes the benchmark bitmap.
+    /// </summary>
     [GlobalCleanup]
     public void Cleanup() => _bitmap?.Dispose();
+    #endregion
 
+    #region TensorIndexer
+    /// <summary>
+    ///     Measures normalization using the tensor indexer.
+    /// </summary>
     [Benchmark(Baseline = true, Description = "Tensor indexer (current)")]
     public float TensorIndexer()
     {
@@ -64,6 +98,12 @@ public class NormalizeBenchmarks
         return t[0, 0, 0, 0];
     }
 
+    #endregion
+
+    #region BufferSpan
+    /// <summary>
+    ///     Measures normalization using the tensor buffer span.
+    /// </summary>
     [Benchmark(Description = "Buffer span, linear index")]
     public float BufferSpan()
     {
@@ -71,6 +111,12 @@ public class NormalizeBenchmarks
         return t[0, 0, 0, 0];
     }
 
+    #endregion
+
+    #region ResultsMatch
+    /// <summary>
+    ///     Checks that both normalization implementations produce the same tensor values.
+    /// </summary>
     private bool ResultsMatch()
     {
         var a = (DenseTensor<float>)SubtractMeanNormalizeTensorIndexer(_bitmap!, MeanValues, NormValues);
@@ -78,7 +124,12 @@ public class NormalizeBenchmarks
         return a.Buffer.Span.SequenceEqual(b.Buffer.Span);
     }
 
-    /// <summary>Line-for-line copy of the current <see cref="OcrUtils.SubtractMeanNormalize"/> body (Bgra8888 branch only).</summary>
+    #endregion
+
+    #region SubtractMeanNormalizeTensorIndexer
+    /// <summary>
+    ///     Line-for-line copy of the current <see cref="OcrUtils.SubtractMeanNormalize"/> body (Bgra8888 branch only).
+    /// </summary>
     private static Tensor<float> SubtractMeanNormalizeTensorIndexer(SKBitmap src, float[] meanVals, float[] normVals)
     {
         const int index = 0;
@@ -112,7 +163,12 @@ public class NormalizeBenchmarks
         return inputTensor;
     }
 
-    /// <summary>Same math, writing straight to the DenseTensor's contiguous buffer with computed NCHW offsets.</summary>
+    #endregion
+
+    #region SubtractMeanNormalizeBufferSpan
+    /// <summary>
+    ///     Same math, writing straight to the DenseTensor's contiguous buffer with computed NCHW offsets.
+    /// </summary>
     private static Tensor<float> SubtractMeanNormalizeBufferSpan(SKBitmap src, float[] meanVals, float[] normVals)
     {
         const int batchSize = 1;
@@ -148,4 +204,5 @@ public class NormalizeBenchmarks
 
         return inputTensor;
     }
+    #endregion
 }

@@ -14,16 +14,25 @@ namespace RapidOcrNet;
 /// </remarks>
 public sealed record RapidOcrModelSet
 {
-    /// <summary>Path to the detector (DBNet) ONNX model.</summary>
+    #region Fields and Properties
+    /// <summary>
+    ///     Path to the detector (DBNet) ONNX model.
+    /// </summary>
     public required string DetModelPath { get; init; }
 
-    /// <summary>Path to the angle classifier ONNX model.</summary>
+    /// <summary>
+    ///     Path to the angle classifier ONNX model.
+    /// </summary>
     public required string ClsModelPath { get; init; }
 
-    /// <summary>Path to the recognizer (CRNN) ONNX model.</summary>
+    /// <summary>
+    ///     Path to the recognizer (CRNN) ONNX model.
+    /// </summary>
     public required string RecModelPath { get; init; }
 
-    /// <summary>Path to the recognizer's character dictionary (keys) file.</summary>
+    /// <summary>
+    ///     Path to the recognizer's character dictionary (keys) file.
+    /// </summary>
     public required string KeysPath { get; init; }
 
     /// <summary>
@@ -38,21 +47,35 @@ public sealed record RapidOcrModelSet
     /// </summary>
     public required float[] DetStd { get; init; }
 
-    // ImageNet normalization in pixel space, what the bundled PP-OCRv5 mobile detector expects.
+    /// <summary>
+    ///     ImageNet detector mean in pixel space.
+    /// </summary>
     private static readonly float[] ImageNetMean = [0.485F * 255F, 0.456F * 255F, 0.406F * 255F];
+
+    /// <summary>
+    ///     ImageNet detector standard deviation in pixel space.
+    /// </summary>
     private static readonly float[] ImageNetStd = [0.229F * 255F, 0.224F * 255F, 0.225F * 255F];
 
-    // PP-OCRv6 detector normalization: mean/std (0.5, 0.5, 0.5) in pixel space.
+    /// <summary>
+    ///     PP-OCRv6 detector mean in pixel space.
+    /// </summary>
     private static readonly float[] HalfMean = [127.5F, 127.5F, 127.5F];
+
+    /// <summary>
+    ///     PP-OCRv6 detector standard deviation in pixel space.
+    /// </summary>
     private static readonly float[] HalfStd = [127.5F, 127.5F, 127.5F];
 
-    private static string V5(string fileName) => Path.Combine(RapidOcr.ModelsFolderName, "v5", fileName);
-    private static string V6(string fileName) => Path.Combine(RapidOcr.ModelsFolderName, "v6", fileName);
-
+    /// <summary>
+    ///     Filename of the classifier shared by the presets.
+    /// </summary>
     private const string V5ClsModel = "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx";
 
-    /// <summary>The bundled PP-OCRv5 latin models (the library default).</summary>
-    public static RapidOcrModelSet PPOCRv5Latin { get; } = new()
+    /// <summary>
+    ///     The bundled PP-OCRv5 latin models (the library default).
+    /// </summary>
+    public static RapidOcrModelSet PpocRv5Latin { get; } = new()
     {
         DetModelPath = V5("ch_PP-OCRv5_mobile_det.onnx"),
         ClsModelPath = V5(V5ClsModel),
@@ -62,8 +85,10 @@ public sealed record RapidOcrModelSet
         DetStd = ImageNetStd
     };
 
-    /// <summary>PP-OCRv6 tiny models (smallest, fastest, lowest accuracy).</summary>
-    public static RapidOcrModelSet PPOCRv6Tiny { get; } = new()
+    /// <summary>
+    ///     PP-OCRv6 tiny models (smallest, fastest, lowest accuracy).
+    /// </summary>
+    public static RapidOcrModelSet PpocRv6Tiny { get; } = new()
     {
         DetModelPath = V6("PP-OCRv6_det_tiny.onnx"),
         ClsModelPath = V5(V5ClsModel),
@@ -73,8 +98,10 @@ public sealed record RapidOcrModelSet
         DetStd = HalfStd
     };
 
-    /// <summary>PP-OCRv6 small models (balanced size/accuracy, the v6 default).</summary>
-    public static RapidOcrModelSet PPOCRv6Small { get; } = new()
+    /// <summary>
+    ///     PP-OCRv6 small models (balanced size/accuracy, the v6 default).
+    /// </summary>
+    public static RapidOcrModelSet PpocRv6Small { get; } = new()
     {
         DetModelPath = V6("PP-OCRv6_det_small.onnx"),
         ClsModelPath = V5(V5ClsModel),
@@ -84,8 +111,10 @@ public sealed record RapidOcrModelSet
         DetStd = HalfStd
     };
 
-    /// <summary>PP-OCRv6 medium models (largest, most accurate, slowest).</summary>
-    public static RapidOcrModelSet PPOCRv6Medium { get; } = new()
+    /// <summary>
+    ///     PP-OCRv6 medium models (largest, most accurate, slowest).
+    /// </summary>
+    public static RapidOcrModelSet PpocRv6Medium { get; } = new()
     {
         DetModelPath = V6("PP-OCRv6_det_medium.onnx"),
         ClsModelPath = V5(V5ClsModel),
@@ -94,4 +123,19 @@ public sealed record RapidOcrModelSet
         DetMean = HalfMean,
         DetStd = HalfStd
     };
+    #endregion
+
+    #region V5
+    /// <summary>
+    ///     Builds a path to a PP-OCRv5 model file.
+    /// </summary>
+    private static string V5(string fileName) => Path.Combine(RapidOcr.ModelsFolderName, "v5", fileName);
+    #endregion
+
+    #region V6
+    /// <summary>
+    ///     Builds a path to a PP-OCRv6 model file.
+    /// </summary>
+    private static string V6(string fileName) => Path.Combine(RapidOcr.ModelsFolderName, "v6", fileName);
+    #endregion
 }

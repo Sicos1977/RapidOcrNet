@@ -7,8 +7,13 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 internal sealed class V6FactAttribute : FactAttribute
 {
+    #region Constructor
+    /// <summary>
+    ///     Creates a fact that requires the specified model size.
+    /// </summary>
     public V6FactAttribute(V6Size size)
     {
         Skip = V6Models.SkipReason(size);
     }
+    #endregion
 }

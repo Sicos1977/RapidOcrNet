@@ -9,16 +9,33 @@ namespace RapidOcrNet.Benchmarks;
 /// </summary>
 internal sealed class PerModelSessionOptions : IDisposable
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Session options owned by this wrapper.
+    /// </summary>
     private readonly SessionOptions[] _owned;
 
+    /// <summary>
+    ///     Gets the options supplied to the OCR pipeline.
+    /// </summary>
     public RapidOcrSessionOptions Options { get; }
+    #endregion
 
+    #region Constructor
+    /// <summary>
+    ///     Wraps the per-model options and the resources to dispose.
+    /// </summary>
     internal PerModelSessionOptions(RapidOcrSessionOptions options, SessionOptions[] owned)
     {
         Options = options;
         _owned = owned;
     }
+    #endregion
 
+    #region Dispose
+    /// <summary>
+    ///     Releases all session options owned by the wrapper.
+    /// </summary>
     public void Dispose()
     {
         foreach (var options in _owned)
@@ -26,4 +43,5 @@ internal sealed class PerModelSessionOptions : IDisposable
             options.Dispose();
         }
     }
+    #endregion
 }

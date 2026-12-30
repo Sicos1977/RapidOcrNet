@@ -3,16 +3,55 @@ using SkiaSharp;
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Contains recognized text and the geometry and timing of its detected block.
+/// </summary>
 public sealed class TextBlock : ITextBox
 {
+    #region Properties
+    /// <summary>
+    ///     Gets the recognized text.
+    /// </summary>
     public required string Text { get; init; }
+
+    /// <summary>
+    ///     Gets the vertices of the text block.
+    /// </summary>
     public required SKPointI[] BoxPoints { get; init; }
+
+    /// <summary>
+    ///     Gets the text detection confidence.
+    /// </summary>
     public float BoxScore { get; init; }
+
+    /// <summary>
+    ///     Gets the predicted orientation index.
+    /// </summary>
     public int AngleIndex { get; init; }
+
+    /// <summary>
+    ///     Gets the orientation prediction confidence.
+    /// </summary>
     public float AngleScore { get; init; }
+
+    /// <summary>
+    ///     Gets the orientation classification time in milliseconds.
+    /// </summary>
     public float AngleTime { get; init; }
+
+    /// <summary>
+    ///     Gets the recognized characters.
+    /// </summary>
     public required string[]? Chars { get; init; }
+
+    /// <summary>
+    ///     Gets the confidence scores for the recognized characters.
+    /// </summary>
     public required float[]? CharScores { get; init; }
+
+    /// <summary>
+    ///     Gets the optional word-level results.
+    /// </summary>
     public WordBox[]? WordResults { get; init; }
 
     /// <summary>
@@ -28,7 +67,12 @@ public sealed class TextBlock : ITextBox
     ///     the page took.
     /// </summary>
     public float BlockTime { get; init; }
+    #endregion
 
+    #region ToString
+    /// <summary>
+    ///     Returns a textual description of the text block.
+    /// </summary>
     public override string ToString()
     {
         var sb = new StringBuilder();
@@ -45,4 +89,5 @@ public sealed class TextBlock : ITextBox
         sb.AppendLine($"│   └──BlockTime({BlockTime}ms)");
         return sb.ToString();
     }
+    #endregion
 }

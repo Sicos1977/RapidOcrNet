@@ -8,14 +8,20 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 internal static class V6Models
 {
+    #region For
+    /// <summary>
+    ///     Selects the model set corresponding to the requested size.
+    /// </summary>
     public static RapidOcrModelSet For(V6Size size) => size switch
     {
-        V6Size.Tiny => RapidOcrModelSet.PPOCRv6Tiny,
-        V6Size.Small => RapidOcrModelSet.PPOCRv6Small,
-        V6Size.Medium => RapidOcrModelSet.PPOCRv6Medium,
+        V6Size.Tiny => RapidOcrModelSet.PpocRv6Tiny,
+        V6Size.Small => RapidOcrModelSet.PpocRv6Small,
+        V6Size.Medium => RapidOcrModelSet.PpocRv6Medium,
         _ => throw new ArgumentOutOfRangeException(nameof(size), size, "Unknown PP-OCRv6 model size.")
     };
+    #endregion
 
+    #region SkipReason
     /// <summary>
     ///     Null when every file the set needs is present, otherwise the reason to skip. Model paths
     ///     are relative to the output directory, and this runs at discovery time where the current
@@ -32,4 +38,5 @@ internal static class V6Models
 
         return null;
     }
+    #endregion
 }

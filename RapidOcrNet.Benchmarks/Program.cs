@@ -17,6 +17,8 @@ if (args.Length > 0 && args[0].Equals("verify", StringComparison.OrdinalIgnoreCa
 BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
 return 0;
 
+#region Verify
+// Check provider availability and recognition agreement before running benchmarks.
 static int Verify()
 {
     BenchmarkAssets.EnsureAvailable();
@@ -49,7 +51,7 @@ static int Verify()
     using var mixed = CreateMixedOcr(new ProviderLayout(
         ExecutionProviderKind.WebGpu, ExecutionProviderKind.Cpu, ExecutionProviderKind.WebGpu));
 
-    var options = RapidOcrOptions.PPOCRv6;
+    var options = RapidOcrOptions.PpocRv6;
     var mismatches = 0;
 
     foreach (var image in BenchmarkAssets.Images.Keys)
@@ -90,7 +92,10 @@ static int Verify()
 
     return 0;
 }
+#endregion
 
+#region Report
+// Print the elapsed time for each OCR stage.
 static void Report(string label, OcrResult result)
 {
     var crnn = 0f;
@@ -104,19 +109,26 @@ static void Report(string label, OcrResult result)
     Console.WriteLine($"{label}: total {result.DetectTime,8:F1} ms | detector {result.DbNetTime,7:F1} ms | " +
                       $"cls {angle,7:F1} ms | rec {crnn,8:F1} ms | {result.TextBlocks.Length} blocks");
 }
+#endregion
 
+#region CreateOcr
+// Initialize all OCR stages with the same execution provider.
 static RapidOcr CreateOcr(ExecutionProviderKind kind)
 {
     var ocr = new RapidOcr();
     using var sessionOptions = ExecutionProviders.Create(kind);
-    ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions);
+    ocr.InitModels(BenchmarkAssets.PpocRv6Small, sessionOptions);
     return ocr;
 }
+#endregion
 
+#region CreateMixedOcr
+// Initialize each OCR stage with the provider selected in the layout.
 static RapidOcr CreateMixedOcr(ProviderLayout layout)
 {
     var ocr = new RapidOcr();
     using var sessionOptions = ExecutionProviders.CreatePerModel(layout);
-    ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions.Options);
+    ocr.InitModels(BenchmarkAssets.PpocRv6Small, sessionOptions.Options);
     return ocr;
 }
+#endregion

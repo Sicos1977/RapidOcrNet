@@ -2,20 +2,47 @@
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Describes the source and destination dimensions of an image resize.
+/// </summary>
 public sealed record ScaleParam
 {
+    #region Properties
+    /// <summary>
+    ///     Gets the source image width.
+    /// </summary>
     public int SrcWidth { get; }
 
+    /// <summary>
+    ///     Gets the source image height.
+    /// </summary>
     public int SrcHeight { get; }
 
+    /// <summary>
+    ///     Gets the destination image width.
+    /// </summary>
     public int DstWidth { get; }
 
+    /// <summary>
+    ///     Gets the destination image height.
+    /// </summary>
     public int DstHeight { get; }
 
+    /// <summary>
+    ///     Gets the horizontal scaling factor.
+    /// </summary>
     public float ScaleWidth { get; }
 
+    /// <summary>
+    ///     Gets the vertical scaling factor.
+    /// </summary>
     public float ScaleHeight { get; }
+    #endregion
 
+    #region Constructor
+    /// <summary>
+    ///     Initializes the dimensions and their scaling factors.
+    /// </summary>
     public ScaleParam(int srcWidth, int srcHeight, int dstWidth, int dstHeight)
     {
         SrcWidth = srcWidth;
@@ -25,12 +52,19 @@ public sealed record ScaleParam
         ScaleWidth = dstWidth / (float)srcWidth;
         ScaleHeight = dstHeight / (float)srcHeight;
     }
+    #endregion
 
+    #region ToString
+    /// <summary>
+    ///     Returns a textual description of the dimensions and scaling factors.
+    /// </summary>
     public override string ToString()
     {
         return $"sw:{SrcWidth},sh:{SrcHeight},dw:{DstWidth},dh:{DstHeight},{ScaleWidth},{ScaleHeight}";
     }
+    #endregion
 
+    #region GetScaleParam
     /// <summary>
     ///     Legacy: treats <paramref name="dstSize" /> as a max-side cap, then rounds down
     ///     to /32. (Python rounds to nearest /32, but empirically the bundled PP-OCRv5
@@ -72,7 +106,9 @@ public sealed record ScaleParam
 
         return new ScaleParam(srcWidth, srcHeight, dstWidth, dstHeight);
     }
+    #endregion
 
+    #region GetAdaptiveScaleParam
     /// <summary>
     ///     PP-OCR-style detector resize matching Python rapidocr's default
     ///     <c>limit_type="min"</c> with <c>limit_side_len=736</c>: scale **up** so the
@@ -102,10 +138,16 @@ public sealed record ScaleParam
 
         return new ScaleParam(srcWidth, srcHeight, dstWidth, dstHeight);
     }
+    #endregion
 
+    #region RoundToMultiple
+    /// <summary>
+    ///     Rounds a dimension to the nearest positive multiple.
+    /// </summary>
     private static int RoundToMultiple(int value, int m)
     {
         var rounded = (int)Math.Round(value / (double)m) * m;
         return Math.Max(rounded, m);
     }
+    #endregion
 }

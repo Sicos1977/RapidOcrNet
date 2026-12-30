@@ -34,42 +34,93 @@ namespace RapidOcrNet.Benchmarks;
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
 public class RecognizerParallelBenchmarks
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Category for CPU benchmark results.
+    /// </summary>
     internal const string Cpu = "CPU";
+    /// <summary>
+    ///     Category for WebGPU benchmark results.
+    /// </summary>
     internal const string WebGpu = "WebGPU";
 
     // ~106 detected blocks, so recognition dominates and there is something to overlap. A
     // three-line image would finish before the thread pool had spun up.
+    /// <summary>
+    ///     Image used to measure a text-dense workload.
+    /// </summary>
     private const string DenseImage = "2108.11480_1.png";
 
+    /// <summary>
+    ///     Loaded benchmark image.
+    /// </summary>
     private SKBitmap? _bitmap;
+    /// <summary>
+    ///     OCR engine configured for the current provider.
+    /// </summary>
     private RapidOcr? _ocr;
-    private RapidOcrOptions _options = RapidOcrOptions.PPOCRv6;
+    /// <summary>
+    ///     Recognition options for the current parallelism setting.
+    /// </summary>
+    private RapidOcrOptions _options = RapidOcrOptions.PpocRv6;
 
-    /// <summary>Concurrent recognizer inferences. 1 is the legacy serial path.</summary>
+    /// <summary>
+    ///     Concurrent recognizer inferences. 1 is the legacy serial path.
+    /// </summary>
     [Params(1, 2, 4, 8, 16)]
     public int Dop { get; set; }
+    #endregion
 
+    #region SetupCpu
+    /// <summary>
+    ///     Prepares the benchmark with the CPU provider.
+    /// </summary>
     [GlobalSetup(Target = nameof(Cpu_Recognize))]
     public void SetupCpu() => Setup(ExecutionProviderKind.Cpu);
+    #endregion
 
+    #region SetupWebGpu
+    /// <summary>
+    ///     Prepares the benchmark with the WebGPU provider.
+    /// </summary>
     [GlobalSetup(Target = nameof(WebGpu_Recognize))]
     public void SetupWebGpu() => Setup(ExecutionProviderKind.WebGpu);
+    #endregion
 
+    #region Cleanup
+    /// <summary>
+    ///     Disposes the benchmark engine and image.
+    /// </summary>
     [GlobalCleanup]
     public void Cleanup()
     {
         _ocr?.Dispose();
         _bitmap?.Dispose();
     }
+    #endregion
 
+    #region Cpu_Recognize
+    /// <summary>
+    ///     Measures recognition using the CPU provider.
+    /// </summary>
     [BenchmarkCategory(Cpu)]
     [Benchmark]
     public int Cpu_Recognize() => _ocr!.Detect(_bitmap!, _options).TextBlocks.Length;
+    #endregion
 
+    #region WebGpu_Recognize
+    /// <summary>
+    ///     Measures recognition using the WebGPU provider.
+    /// </summary>
     [BenchmarkCategory(WebGpu)]
     [Benchmark]
     public int WebGpu_Recognize() => _ocr!.Detect(_bitmap!, _options).TextBlocks.Length;
+    #endregion
 
+    #region Setup
+    /// <summary>
+    ///     Loads the image and OCR models for the requested execution provider.
+    /// </summary>
     private void Setup(ExecutionProviderKind kind)
     {
         BenchmarkAssets.EnsureAvailable();
@@ -79,15 +130,16 @@ public class RecognizerParallelBenchmarks
             throw new InvalidOperationException($"WebGPU execution provider unavailable: {error}");
         }
 
-        _options = RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = Dop };
+        _options = RapidOcrOptions.PpocRv6 with { RecMaxDegreeOfParallelism = Dop };
         _bitmap = BenchmarkAssets.LoadImage(DenseImage);
 
         var ocr = new RapidOcr();
         using (var sessionOptions = ExecutionProviders.Create(kind))
         {
-            ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions);
+            ocr.InitModels(BenchmarkAssets.PpocRv6Small, sessionOptions);
         }
 
         _ocr = ocr;
     }
+    #endregion
 }

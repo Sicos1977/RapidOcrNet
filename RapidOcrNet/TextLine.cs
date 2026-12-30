@@ -1,9 +1,24 @@
 ﻿namespace RapidOcrNet;
 
+/// <summary>
+///     Contains the recognized characters and timing for a text line.
+/// </summary>
 public sealed class TextLine
 {
+    #region Properties
+    /// <summary>
+    ///     Gets the recognized characters.
+    /// </summary>
     public string[]? Chars { get; init; }
+
+    /// <summary>
+    ///     Gets the confidence scores for the recognized characters.
+    /// </summary>
     public float[]? CharScores { get; init; }
+
+    /// <summary>
+    ///     Gets the recognition column for each character.
+    /// </summary>
     public int[]? CharCols { get; init; }
 
     /// <summary>
@@ -31,11 +46,17 @@ public sealed class TextLine
     ///     stays comparable between the serial and parallel paths.
     /// </remarks>
     public float Time { get; internal set; }
+    #endregion
 
+    #region ToString
+    /// <summary>
+    ///     Returns a textual description of the recognized line.
+    /// </summary>
     public override string ToString()
     {
         if (Chars is null || CharScores is null) return "TextLine[No Data]";
 
         return $"TextLine[Text({string.Concat(Chars)}),CharScores({string.Join(",", CharScores)}),Time({Time}ms)]";
     }
+    #endregion
 }

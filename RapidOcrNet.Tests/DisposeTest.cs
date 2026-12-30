@@ -8,27 +8,46 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 public class DisposeTest
 {
+    #region TextRecognizerDisposesBeforeInit
+    /// <summary>
+    ///     Verifies that an uninitialized recognizer can be disposed.
+    /// </summary>
     [Fact]
     public void TextRecognizerDisposesBeforeInit()
     {
         var recognizer = new TextRecognizer();
         recognizer.Dispose();
     }
+    #endregion
 
+    #region TextClassifierDisposesBeforeInit
+    /// <summary>
+    ///     Verifies that an uninitialized classifier can be disposed.
+    /// </summary>
     [Fact]
     public void TextClassifierDisposesBeforeInit()
     {
         var classifier = new TextClassifier();
         classifier.Dispose();
     }
+    #endregion
 
+    #region TextDetectorDisposesBeforeInit
+    /// <summary>
+    ///     Verifies that an uninitialized detector can be disposed.
+    /// </summary>
     [Fact]
     public void TextDetectorDisposesBeforeInit()
     {
         var detector = new TextDetector();
         detector.Dispose();
     }
+    #endregion
 
+    #region RapidOcrDisposesBeforeInit
+    /// <summary>
+    ///     Verifies that an OCR pipeline can be disposed before models are loaded.
+    /// </summary>
     [Fact]
     public void RapidOcrDisposesBeforeInit()
     {
@@ -38,7 +57,12 @@ public class DisposeTest
         var ocr = new RapidOcr();
         ocr.Dispose();
     }
+    #endregion
 
+    #region FailedInitLeavesTheOriginalErrorIntact
+    /// <summary>
+    ///     Verifies that disposal after a failed model load does not mask the load error.
+    /// </summary>
     [Fact]
     public void FailedInitLeavesTheOriginalErrorIntact()
     {
@@ -57,4 +81,5 @@ public class DisposeTest
             ocr.Dispose();
         }
     }
+    #endregion
 }

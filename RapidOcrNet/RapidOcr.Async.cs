@@ -2,14 +2,20 @@
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Provides asynchronous wrappers for OCR operations.
+/// </summary>
 public partial class RapidOcr
 {
+    #region DetectAsync
     /// <inheritdoc cref="DetectAsync(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     public Task<OcrResult> DetectAsync(SKBitmap originSrc, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return DetectAsync(originSrc, options, null, cancellationToken);
     }
+    #endregion
 
+    #region DetectAsync
     /// <summary>
     ///     Awaits a <see cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     ///     on the thread pool. Use it to keep a UI thread responsive; the token and
@@ -35,20 +41,26 @@ public partial class RapidOcr
     {
         return Task.Run(() => Detect(originSrc, options, progress, cancellationToken), cancellationToken);
     }
+    #endregion
 
+    #region DetectAsync
     /// <inheritdoc cref="DetectAsync(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     public Task<OcrResult> DetectAsync(string path, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return DetectAsync(path, options, null, cancellationToken);
     }
+    #endregion
 
+    #region DetectAsync
     /// <inheritdoc cref="DetectAsync(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     // progress is deliberately not optional: see the note on the SKBitmap overload above.
     public Task<OcrResult> DetectAsync(string path, RapidOcrOptions options, IProgress<(int Completed, int Total)>? progress, CancellationToken cancellationToken = default)
     {
         return Task.Run(() => Detect(path, options, progress, cancellationToken), cancellationToken);
     }
+    #endregion
 
+    #region DetectBoxesAsync
     /// <summary>
     ///     Awaits a <see cref="DetectBoxes(SKBitmap, RapidOcrOptions, CancellationToken)" /> on the
     ///     thread pool. See the remarks on
@@ -59,10 +71,13 @@ public partial class RapidOcr
     {
         return Task.Run(() => DetectBoxes(originSrc, options, cancellationToken), cancellationToken);
     }
+    #endregion
 
+    #region DetectBoxesAsync
     /// <inheritdoc cref="DetectBoxesAsync(SKBitmap, RapidOcrOptions, CancellationToken)" />
     public Task<IReadOnlyList<TextBox>> DetectBoxesAsync(string path, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return Task.Run(() => DetectBoxes(path, options, cancellationToken), cancellationToken);
     }
+    #endregion
 }

@@ -33,51 +33,114 @@ namespace RapidOcrNet.Benchmarks;
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
 public class OcrPipelineBenchmarks
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Category for full OCR pipeline measurements.
+    /// </summary>
     internal const string FullPipeline = "FullPipeline";
+    /// <summary>
+    ///     Category for detector-only measurements.
+    /// </summary>
     internal const string DetectorOnly = "DetectorOnly";
 
     // PPOCRv6 == PythonCompat: no white border, short-side adaptive resize. Using Default
     // here would starve the v6 detector of resolution and change what is being measured.
-    private static readonly RapidOcrOptions s_options = RapidOcrOptions.PPOCRv6;
+    /// <summary>
+    ///     Preprocessing and recognition options for the v6 models.
+    /// </summary>
+    private static readonly RapidOcrOptions SOptions = RapidOcrOptions.PpocRv6;
 
+    /// <summary>
+    ///     Loaded benchmark image.
+    /// </summary>
     private SKBitmap? _bitmap;
+    /// <summary>
+    ///     OCR engine configured for the current provider.
+    /// </summary>
     private RapidOcr? _ocr;
 
-    /// <summary>Which test image the case runs over. Set by BenchmarkDotNet.</summary>
+    /// <summary>
+    ///     Which test image the case runs over. Set by BenchmarkDotNet.
+    /// </summary>
     [ParamsSource(nameof(ImageNames))]
     public string Image { get; set; } = string.Empty;
+    #endregion
 
+    #region ImageNames
+    /// <summary>
+    ///     Returns the available benchmark image names.
+    /// </summary>
     public static IEnumerable<string> ImageNames() => BenchmarkAssets.Images.Keys;
+    #endregion
 
+    #region SetupCpu
+    /// <summary>
+    ///     Prepares the benchmark with the CPU provider.
+    /// </summary>
     [GlobalSetup(Targets = [nameof(Cpu_FullPipeline), nameof(Cpu_DetectorOnly)])]
     public void SetupCpu() => Setup(ExecutionProviderKind.Cpu);
+    #endregion
 
+    #region SetupWebGpu
+    /// <summary>
+    ///     Prepares the benchmark with the WebGPU provider.
+    /// </summary>
     [GlobalSetup(Targets = [nameof(WebGpu_FullPipeline), nameof(WebGpu_DetectorOnly)])]
     public void SetupWebGpu() => Setup(ExecutionProviderKind.WebGpu);
+    #endregion
 
+    #region Cleanup
+    /// <summary>
+    ///     Disposes the benchmark engine and image.
+    /// </summary>
     [GlobalCleanup]
     public void Cleanup()
     {
         _ocr?.Dispose();
         _bitmap?.Dispose();
     }
+    #endregion
 
+    #region Cpu_FullPipeline
+    /// <summary>
+    ///     Measures the complete OCR pipeline using the CPU provider.
+    /// </summary>
     [BenchmarkCategory(FullPipeline)]
     [Benchmark(Baseline = true, Description = "CPU EP")]
-    public int Cpu_FullPipeline() => _ocr!.Detect(_bitmap!, s_options).TextBlocks.Length;
+    public int Cpu_FullPipeline() => _ocr!.Detect(_bitmap!, SOptions).TextBlocks.Length;
+    #endregion
 
+    #region WebGpu_FullPipeline
+    /// <summary>
+    ///     Measures the complete OCR pipeline using the WebGPU provider.
+    /// </summary>
     [BenchmarkCategory(FullPipeline)]
     [Benchmark(Description = "WebGPU EP")]
-    public int WebGpu_FullPipeline() => _ocr!.Detect(_bitmap!, s_options).TextBlocks.Length;
+    public int WebGpu_FullPipeline() => _ocr!.Detect(_bitmap!, SOptions).TextBlocks.Length;
+    #endregion
 
+    #region Cpu_DetectorOnly
+    /// <summary>
+    ///     Measures text detection using the CPU provider.
+    /// </summary>
     [BenchmarkCategory(DetectorOnly)]
     [Benchmark(Baseline = true, Description = "CPU EP")]
-    public int Cpu_DetectorOnly() => _ocr!.DetectBoxes(_bitmap!, s_options).Count;
+    public int Cpu_DetectorOnly() => _ocr!.DetectBoxes(_bitmap!, SOptions).Count;
+    #endregion
 
+    #region WebGpu_DetectorOnly
+    /// <summary>
+    ///     Measures text detection using the WebGPU provider.
+    /// </summary>
     [BenchmarkCategory(DetectorOnly)]
     [Benchmark(Description = "WebGPU EP")]
-    public int WebGpu_DetectorOnly() => _ocr!.DetectBoxes(_bitmap!, s_options).Count;
+    public int WebGpu_DetectorOnly() => _ocr!.DetectBoxes(_bitmap!, SOptions).Count;
+    #endregion
 
+    #region Setup
+    /// <summary>
+    ///     Loads the image and OCR models for the requested execution provider.
+    /// </summary>
     private void Setup(ExecutionProviderKind kind)
     {
         BenchmarkAssets.EnsureAvailable();
@@ -93,9 +156,10 @@ public class OcrPipelineBenchmarks
         var ocr = new RapidOcr();
         using (var sessionOptions = ExecutionProviders.Create(kind))
         {
-            ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions);
+            ocr.InitModels(BenchmarkAssets.PpocRv6Small, sessionOptions);
         }
 
         _ocr = ocr;
     }
+    #endregion
 }

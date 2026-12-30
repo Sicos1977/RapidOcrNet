@@ -21,13 +21,20 @@ namespace RapidOcrNet;
 /// </remarks>
 public sealed record RapidOcrSessionOptions
 {
-    /// <summary>Options for the detector session, or <see langword="null" /> for the default.</summary>
+    #region Properties
+    /// <summary>
+    ///     Options for the detector session, or <see langword="null" /> for the default.
+    /// </summary>
     public SessionOptions? Det { get; init; }
 
-    /// <summary>Options for the classifier session, or <see langword="null" /> for the default.</summary>
+    /// <summary>
+    ///     Options for the classifier session, or <see langword="null" /> for the default.
+    /// </summary>
     public SessionOptions? Cls { get; init; }
 
-    /// <summary>Options for the recognizer session, or <see langword="null" /> for the default.</summary>
+    /// <summary>
+    ///     Options for the recognizer session, or <see langword="null" /> for the default.
+    /// </summary>
     public SessionOptions? Rec { get; init; }
 
     /// <summary>
@@ -35,4 +42,5 @@ public sealed record RapidOcrSessionOptions
     ///     0 lets ONNX Runtime choose. Ignored for slots with explicit options.
     /// </summary>
     public int NumThread { get; init; }
+    #endregion
 }

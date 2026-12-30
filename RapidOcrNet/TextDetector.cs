@@ -6,10 +6,23 @@ using SkiaSharp;
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Detects text regions in images using an ONNX detector model.
+/// </summary>
 public sealed class TextDetector : IDisposable
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Radius used to dilate the thresholded detector mask.
+    /// </summary>
     private const float DilateRadius = 1f;
+    /// <summary>
+    ///     Paint used to apply the dilation filter.
+    /// </summary>
     private readonly SKPaint _dilatePaint;
+    /// <summary>
+    ///     Filter used to dilate the detector mask.
+    /// </summary>
     private readonly SKImageFilter _dilateFilter;
 
     // NOTE: the PP-OCRv5 detector ONNX bundled with this repo was empirically trained with
@@ -18,16 +31,43 @@ public sealed class TextDetector : IDisposable
     // canonical 0.5/0.5 here causes the detector to miss most boxes. This stays the default
     // so callers using the parameterless-norm InitModel overload keep v5 behavior. PP-OCRv6
     // models use 0.5/0.5 instead, passed in explicitly via the mean/std InitModel overload.
+    /// <summary>
+    ///     Default ImageNet pixel-space means.
+    /// </summary>
     private static readonly float[] DefaultMeanValues = [0.485F * 255F, 0.456F * 255F, 0.406F * 255F];
+    /// <summary>
+    ///     Default inverse ImageNet standard deviations.
+    /// </summary>
     private static readonly float[] DefaultNormValues = [1.0F / 0.229F / 255.0F, 1.0F / 0.224F / 255.0F, 1.0F / 0.225F / 255.0F];
 
-    // Per-instance normalization, set at InitModel time. Defaults to ImageNet (v5).
+    /// <summary>
+    ///     Pixel-space means for the loaded detector.
+    /// </summary>
     private float[] _meanValues = DefaultMeanValues;
+    /// <summary>
+    ///     Inverse standard deviations for the loaded detector.
+    /// </summary>
     private float[] _normValues = DefaultNormValues;
 
+    /// <summary>
+    ///     Loaded detector inference session.
+    /// </summary>
     private InferenceSession _dbNet;
+    /// <summary>
+    ///     Name of the detector input tensor.
+    /// </summary>
     private string _inputName;
 
+    /// <summary>
+    ///     Maximum vertical gap used to group boxes into a line.
+    /// </summary>
+    private const int LineSortYThreshold = 10;
+    #endregion
+
+    #region Constructor
+    /// <summary>
+    ///     Initializes the detector's mask dilation resources.
+    /// </summary>
     public TextDetector()
     {
         _dilateFilter = SKImageFilter.CreateDilate(DilateRadius, DilateRadius);
@@ -36,7 +76,12 @@ public sealed class TextDetector : IDisposable
             ImageFilter = _dilateFilter
         };
     }
+    #endregion
 
+    #region InitModel
+    /// <summary>
+    ///     Loads the detector with the supplied session options.
+    /// </summary>
     public void InitModel(string path, SessionOptions op)
     {
         if (!File.Exists(path)) throw new FileNotFoundException($"Detector model file does not exist: '{path}'.");
@@ -44,7 +89,9 @@ public sealed class TextDetector : IDisposable
         _dbNet = new InferenceSession(path, op);
         _inputName = _dbNet.InputMetadata.Keys.First();
     }
+    #endregion
 
+    #region InitModel
     /// <summary>
     ///     Initialize the detector with explicit pixel-space normalization. <paramref name="mean" />
     ///     and <paramref name="std" /> are in pixel space (e.g. 0.5 maps to 127.5). The std is
@@ -70,13 +117,23 @@ public sealed class TextDetector : IDisposable
 
         _normValues = norm;
     }
+    #endregion
 
+    #region InitModel
+    /// <summary>
+    ///     Loads the detector using default session options.
+    /// </summary>
     public void InitModel(string path, int numThread)
     {
         using var sessionOptions = RapidOcr.GetDefaultSessionOptions(numThread);
         InitModel(path, sessionOptions);
     }
+    #endregion
 
+    #region GetTextBoxes
+    /// <summary>
+    ///     Runs detection and returns the resulting text boxes.
+    /// </summary>
     /// <param name="cancellationToken">
     ///     Observed before the run and, through <see cref="RunOptions.Terminate" />, during it.
     ///     Detection is a single inference over the whole page, so without that the stage would only
@@ -121,7 +178,12 @@ public sealed class TextDetector : IDisposable
 
         return null;
     }
+    #endregion
 
+    #region FindContours
+    /// <summary>
+    ///     Finds and simplifies outer contours in the thresholded mask.
+    /// </summary>
     private static SKPoint[][] FindContours(ReadOnlySpan<byte> array, int rows, int cols)
     {
         int[]? vPool = null;
@@ -135,8 +197,8 @@ public sealed class TextDetector : IDisposable
 
             var result = new List<SKPoint[]>(contours.Count);
             foreach (var c in contours)
-                if (!c.isHole)
-                    result.Add([.. PContour.ApproxPolyDP(c.GetSpan(), 1)]);
+                if (!c.IsHole)
+                    result.Add([.. PContour.ApproxPolyDp(c.GetSpan(), 1)]);
 
             return [.. result];
         }
@@ -145,8 +207,12 @@ public sealed class TextDetector : IDisposable
             if (vPool is not null) ArrayPool<int>.Shared.Return(vPool);
         }
     }
+    #endregion
 
-
+    #region GetTextBoxes
+    /// <summary>
+    ///     Converts detector scores into filtered boxes in source coordinates.
+    /// </summary>
     private IReadOnlyList<TextBox> GetTextBoxes(DisposableNamedOnnxValue outputTensor, int rows, int cols,
         ScaleParam s, float boxScoreThresh, float boxThresh, float unClipRatio)
     {
@@ -158,7 +224,7 @@ public sealed class TextDetector : IDisposable
         if (outputTensor.AsTensor<float>() is DenseTensor<float> dt)
             predData = dt.Buffer.Span;
         else
-            predData = [.. outputTensor.AsEnumerable<float>()];
+            predData = outputTensor.AsEnumerable<float>().ToArray();
 
         var gray8 = new SKImageInfo
         {
@@ -238,14 +304,12 @@ public sealed class TextDetector : IDisposable
 
         return SortBoxesInReadingOrder(rsBoxes);
     }
+    #endregion
 
+    #region SortBoxesInReadingOrder
     /// <summary>
-    ///     Stable top-to-bottom, then left-to-right ordering within each line.
-    ///     Matches PP-OCR <c>TextDetector.sorted_boxes</c>: boxes within 10 pixels of
-    ///     vertical proximity are considered the same line.
+    ///     Sorts boxes top-to-bottom and left-to-right within each line.
     /// </summary>
-    private const int LineSortYThreshold = 10;
-
     private static List<TextBox> SortBoxesInReadingOrder(List<TextBox> boxes)
     {
         if (boxes.Count < 2) return boxes;
@@ -273,7 +337,9 @@ public sealed class TextDetector : IDisposable
                 .Select(t => t.box)
         ];
     }
+    #endregion
 
+    #region GetMiniBox
     /// <summary>
     ///     Gets the mini box.
     /// </summary>
@@ -323,7 +389,12 @@ public sealed class TextDetector : IDisposable
 
         return [points[index1], points[index2], points[index3], points[index4]];
     }
+    #endregion
 
+    #region CompareByX
+    /// <summary>
+    ///     Compares points by their X coordinate.
+    /// </summary>
     public static int CompareByX(SKPoint left, SKPoint right)
     {
         if (left.X > right.X) return 1;
@@ -332,7 +403,12 @@ public sealed class TextDetector : IDisposable
 
         return -1;
     }
+    #endregion
 
+    #region GetScore
+    /// <summary>
+    ///     Computes the average detector confidence within a contour.
+    /// </summary>
     private static double GetScore(SKPoint[] contours, SKBitmap fMapMat)
     {
         short xmin = 9999;
@@ -441,7 +517,12 @@ public sealed class TextDetector : IDisposable
 
         return 0;
     }
+    #endregion
 
+    #region Unclip
+    /// <summary>
+    ///     Expands a detected polygon according to its area and perimeter.
+    /// </summary>
     private static SKPoint[]? Unclip(SKPoint[] box, float unclipRatio)
     {
         var points = GeometryExtensions.MinimumAreaRectangle(box);
@@ -475,7 +556,12 @@ public sealed class TextDetector : IDisposable
 
         return retPts;
     }
+    #endregion
 
+    #region SignedPolygonArea
+    /// <summary>
+    ///     Computes the signed area of a polygon.
+    /// </summary>
     private static float SignedPolygonArea(SKPoint[] points)
     {
         // Get the areas.
@@ -486,12 +572,17 @@ public sealed class TextDetector : IDisposable
                 (points[i + 1].Y + points[i].Y) / 2;
 
         area +=
-            (points[0].X - points[points.Length - 1].X) *
-            (points[0].Y + points[points.Length - 1].Y) / 2;
+            (points[0].X - points[^1].X) *
+            (points[0].Y + points[^1].Y) / 2;
 
         return area;
     }
+    #endregion
 
+    #region LengthOfPoints
+    /// <summary>
+    ///     Computes the perimeter of a closed polygon.
+    /// </summary>
     private static double LengthOfPoints(SKPoint[] box)
     {
         double length = 0;
@@ -521,7 +612,12 @@ public sealed class TextDetector : IDisposable
 
         return length;
     }
+    #endregion
 
+    #region Dispose
+    /// <summary>
+    ///     Releases the detector session and Skia resources.
+    /// </summary>
     public void Dispose()
     {
         // See TextRecognizer.Dispose: null until InitModel has run. The Skia fields are
@@ -530,4 +626,5 @@ public sealed class TextDetector : IDisposable
         _dilatePaint.Dispose();
         _dilateFilter.Dispose();
     }
+    #endregion
 }

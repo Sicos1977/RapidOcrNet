@@ -1,7 +1,11 @@
 ﻿namespace RapidOcrNet;
 
+/// <summary>
+///     Configures image processing and recognition for an OCR operation.
+/// </summary>
 public sealed record RapidOcrOptions
 {
+    #region Fields and Properties
     /// <summary>
     ///     Default options tuned for the PP-OCRv5 ONNX models bundled with this repo.
     /// </summary>
@@ -53,7 +57,7 @@ public sealed record RapidOcrOptions
     };
 
     /// <summary>
-    ///     Recommended options for the PP-OCRv6 models (<see cref="RapidOcrModelSet.PPOCRv6Small" /> etc.).
+    ///     Recommended options for the PP-OCRv6 models (<see cref="RapidOcrModelSet.PpocRv6Small" /> etc.).
     /// </summary>
     /// <remarks>
     ///     These are the <see cref="PythonCompat" /> settings: no white border and a short-side
@@ -63,7 +67,7 @@ public sealed record RapidOcrOptions
     ///     and 50&#160;px white border are tuned for the bundled v5 model and starve the v6
     ///     detector of resolution on small images (missed or garbled boxes).
     /// </remarks>
-    public static readonly RapidOcrOptions PPOCRv6 = PythonCompat;
+    public static readonly RapidOcrOptions PpocRv6 = PythonCompat;
 
     /// <summary>
     ///     Optional extra all-sides padding applied to the source image before detection.
@@ -87,10 +91,14 @@ public sealed record RapidOcrOptions
     /// </summary>
     public int LimitSideLen { get; init; }
 
-    /// <summary>Upper bound on the longer side of the source image (Python <c>max_side_len</c>).</summary>
+    /// <summary>
+    ///     Upper bound on the longer side of the source image (Python <c>max_side_len</c>).
+    /// </summary>
     public int MaxSideLen { get; init; }
 
-    /// <summary>Lower bound on the shorter side of the source image (Python <c>min_side_len</c>).</summary>
+    /// <summary>
+    ///     Lower bound on the shorter side of the source image (Python <c>min_side_len</c>).
+    /// </summary>
     public int MinSideLen { get; init; }
 
     /// <summary>
@@ -99,10 +107,14 @@ public sealed record RapidOcrOptions
     /// </summary>
     public float WidthHeightRatio { get; init; }
 
-    /// <summary>Min image height below which a vertical letterbox is added (Python <c>min_height</c>).</summary>
+    /// <summary>
+    ///     Min image height below which a vertical letterbox is added (Python <c>min_height</c>).
+    /// </summary>
     public int MinHeight { get; init; }
 
-    /// <summary>Drop blocks whose average char score is below this (Python <c>text_score</c>).</summary>
+    /// <summary>
+    ///     Drop blocks whose average char score is below this (Python <c>text_score</c>).
+    /// </summary>
     public float TextScore { get; init; }
 
     /// <summary>
@@ -143,10 +155,29 @@ public sealed record RapidOcrOptions
         }
     } = 1;
 
+    /// <summary>
+    ///     Gets the minimum score required for a detected text box.
+    /// </summary>
     public float BoxScoreThresh { get; init; }
+
+    /// <summary>
+    ///     Gets the threshold used to create the detector's text mask.
+    /// </summary>
     public float BoxThresh { get; init; }
+
+    /// <summary>
+    ///     Gets the expansion ratio applied to detected text polygons.
+    /// </summary>
     public float UnClipRatio { get; init; }
+
+    /// <summary>
+    ///     Gets whether text orientation classification is enabled.
+    /// </summary>
     public bool DoAngle { get; init; }
+
+    /// <summary>
+    ///     Gets whether the most common predicted orientation is applied to all crops.
+    /// </summary>
     public bool MostAngle { get; init; }
 
     /// <summary>
@@ -161,4 +192,5 @@ public sealed record RapidOcrOptions
     ///     emitted at single-character granularity rather than per-word.
     /// </summary>
     public bool ReturnSingleCharBox { get; init; }
+    #endregion
 }

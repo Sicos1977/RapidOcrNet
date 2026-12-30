@@ -6,18 +6,45 @@ using SkiaSharp;
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Recognizes text from cropped line images using an ONNX model.
+/// </summary>
 public sealed class TextRecognizer : IDisposable
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Pixel-space normalization means.
+    /// </summary>
     private static readonly float[] MeanValues = [127.5F, 127.5F, 127.5F];
+    /// <summary>
+    ///     Inverse pixel-space normalization standard deviations.
+    /// </summary>
     private static readonly float[] NormValues = [1.0F / 127.5F, 1.0F / 127.5F, 1.0F / 127.5F];
+    /// <summary>
+    ///     Height of the recognizer input image.
+    /// </summary>
     private const int CrnnDstHeight = 48;
     //private const int CrnnDefaultWidth = 320; // matches PP-OCR rec_img_shape [3, 48, 320]
     //private const int RecBatchNum = 6;
 
+    /// <summary>
+    ///     Loaded recognizer inference session.
+    /// </summary>
     private InferenceSession _crnnNet;
+    /// <summary>
+    ///     Character dictionary used to decode predictions.
+    /// </summary>
     private string[] _keys;
+    /// <summary>
+    ///     Name of the model input tensor.
+    /// </summary>
     private string _inputName;
+    #endregion
 
+    #region InitModel
+    /// <summary>
+    ///     Loads the recognizer and dictionary with the supplied session options.
+    /// </summary>
     public void InitModel(string path, string keysPath, SessionOptions op)
     {
         if (!File.Exists(path)) throw new FileNotFoundException($"Recognizer model file does not exist: '{path}'.");
@@ -28,13 +55,23 @@ public sealed class TextRecognizer : IDisposable
         _inputName = _crnnNet.InputMetadata.Keys.First();
         _keys = InitKeys(keysPath);
     }
+    #endregion
 
+    #region InitModel
+    /// <summary>
+    ///     Loads the recognizer and dictionary with default session options.
+    /// </summary>
     public void InitModel(string path, string keysPath, int numThread)
     {
         using var sessionOptions = RapidOcr.GetDefaultSessionOptions(numThread);
         InitModel(path, keysPath, sessionOptions);
     }
+    #endregion
 
+    #region InitKeys
+    /// <summary>
+    ///     Loads the character dictionary and adds the CTC blank and space entries.
+    /// </summary>
     private static string[] InitKeys(string path)
     {
         using (var sr = new StreamReader(path, Encoding.UTF8))
@@ -49,7 +86,9 @@ public sealed class TextRecognizer : IDisposable
             return [.. keys];
         }
     }
+    #endregion
 
+    #region GetTextLines
     /// <summary>
     ///     Recognizes every crop on the calling thread, one after another. Equivalent to
     ///     <see cref="GetTextLines(SKBitmap[], int, IProgress{ValueTuple{int, int}}, CancellationToken)" />
@@ -70,7 +109,9 @@ public sealed class TextRecognizer : IDisposable
     {
         return GetTextLines(partImages, 1, progress, cancellationToken);
     }
+    #endregion
 
+    #region GetTextLines
     /// <summary>
     ///     Recognizes every crop, optionally running several inferences concurrently.
     /// </summary>
@@ -167,10 +208,13 @@ public sealed class TextRecognizer : IDisposable
         }
         return textLines;
     }
+    #endregion
 
+    #region GetTextLine
     /// <summary>
+    ///     Recognizes the text in a single cropped line image.
     /// </summary>
-    /// <param name="partImage"></param>
+    /// <param name="partImage">The cropped text-line image.</param>
     /// <param name="cancellationToken">
     ///     Observed between crops and, via <see cref="RunOptions.Terminate" />, within each crop's own
     ///     inference. A caller abandoning a page stops inside the line being recognised rather than after it.
@@ -217,7 +261,12 @@ public sealed class TextRecognizer : IDisposable
 
         return new TextLine { Time = (float)sw.ElapsedMilliseconds };
     }
+    #endregion
 
+    #region ScoreToTextLine
+    /// <summary>
+    ///     Decodes CTC output scores into a text line and character confidences.
+    /// </summary>
     private TextLine ScoreToTextLine(Tensor<float> srcData)
     {
         var dimensions = srcData.Dimensions;
@@ -266,11 +315,17 @@ public sealed class TextRecognizer : IDisposable
             LineTxtLen = h
         };
     }
+    #endregion
 
+    #region Dispose
+    /// <summary>
+    ///     Releases the recognizer inference session.
+    /// </summary>
     public void Dispose()
     {
         // Null when InitModel was never reached: the models are loaded separately from
         // construction, so a caller whose load failed still disposes a half-built instance.
         _crnnNet?.Dispose();
     }
+    #endregion
 }

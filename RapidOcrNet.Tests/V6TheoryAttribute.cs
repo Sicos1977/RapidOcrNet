@@ -7,8 +7,13 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 internal sealed class V6TheoryAttribute : TheoryAttribute
 {
+    #region Constructor
+    /// <summary>
+    ///     Creates a theory that requires the specified model size.
+    /// </summary>
     public V6TheoryAttribute(V6Size size)
     {
         Skip = V6Models.SkipReason(size);
     }
+    #endregion
 }

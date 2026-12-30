@@ -44,15 +44,33 @@ namespace RapidOcrNet.Benchmarks;
 [MemoryDiagnoser]
 public class CtcDecodingBenchmarks
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Gets or sets the number of character classes.
+    /// </summary>
     [Params(502, 6625, 6904, 18708)]
     public int W { get; set; }
 
+    /// <summary>
+    ///     Gets or sets the number of recognition timesteps.
+    /// </summary>
     [Params(40, 160)]
     public int T { get; set; }
 
+    /// <summary>
+    ///     Input scores used by the decoding benchmarks.
+    /// </summary>
     private DenseTensor<float>? _tensor;
+    /// <summary>
+    ///     Character dictionary used by the decoding benchmarks.
+    /// </summary>
     private string[] _keys = [];
+    #endregion
 
+    #region Setup
+    /// <summary>
+    ///     Creates deterministic input scores and checks that all decoders agree.
+    /// </summary>
     [GlobalSetup]
     public void Setup()
     {
@@ -79,15 +97,36 @@ public class CtcDecodingBenchmarks
         }
     }
 
+    #endregion
+
+    #region TensorIndexer
+    /// <summary>
+    ///     Measures decoding via the tensor indexer.
+    /// </summary>
     [Benchmark(Baseline = true, Description = "Tensor indexer (current)")]
     public int TensorIndexer() => ScoreToTextLineTensorIndexer(_tensor!, _keys).Length;
+    #endregion
 
+    #region LinearIndex
+    /// <summary>
+    ///     Measures decoding after copying scores to a flat array.
+    /// </summary>
     [Benchmark(Description = "Flatten + linear index (issue #49)")]
     public int LinearIndex() => ScoreToTextLineLinearIndex(_tensor!, _keys).Length;
+    #endregion
 
+    #region BufferSpan
+    /// <summary>
+    ///     Measures decoding directly from the tensor buffer.
+    /// </summary>
     [Benchmark(Description = "Buffer span, no copy (further improvement)")]
     public int BufferSpan() => ScoreToTextLineBufferSpan(_tensor!, _keys).Length;
+    #endregion
 
+    #region ResultsMatch
+    /// <summary>
+    ///     Checks that all decoding implementations produce the same characters.
+    /// </summary>
     private bool ResultsMatch()
     {
         var a = ScoreToTextLineTensorIndexer(_tensor!, _keys);
@@ -96,7 +135,12 @@ public class CtcDecodingBenchmarks
         return a.SequenceEqual(b) && a.SequenceEqual(c);
     }
 
-    /// <summary>Line-for-line copy of the current <see cref="TextRecognizer.ScoreToTextLine"/> body.</summary>
+    #endregion
+
+    #region ScoreToTextLineTensorIndexer
+    /// <summary>
+    ///     Line-for-line copy of the current <see cref="TextRecognizer.ScoreToTextLine"/> body.
+    /// </summary>
     private static string[] ScoreToTextLineTensorIndexer(Tensor<float> srcData, string[] keys)
     {
         var dimensions = srcData.Dimensions;
@@ -132,7 +176,12 @@ public class CtcDecodingBenchmarks
         return [.. chars];
     }
 
-    /// <summary>The issue's suggested replacement: flatten once, then index with <c>i * w + j</c>.</summary>
+    #endregion
+
+    #region ScoreToTextLineLinearIndex
+    /// <summary>
+    ///     The issue's suggested replacement: flatten once, then index with <c>i * w + j</c>.
+    /// </summary>
     private static string[] ScoreToTextLineLinearIndex(Tensor<float> srcData, string[] keys)
     {
         var dimensions = srcData.Dimensions;
@@ -172,6 +221,9 @@ public class CtcDecodingBenchmarks
         return [.. chars];
     }
 
+    #endregion
+
+    #region ScoreToTextLineBufferSpan
     /// <summary>
     /// Skips the copy entirely: <paramref name="srcData"/> is already a
     /// <see cref="DenseTensor{T}"/>, whose backing <see cref="DenseTensor{T}.Buffer"/> is
@@ -214,4 +266,5 @@ public class CtcDecodingBenchmarks
 
         return [.. chars];
     }
+    #endregion
 }

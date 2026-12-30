@@ -9,6 +9,7 @@ namespace RapidOcrNet;
 /// </summary>
 internal static class OrtRun
 {
+    #region Run
     /// <summary>
     ///     Runs <paramref name="session" /> and abandons it if <paramref name="cancellationToken" />
     ///     is cancelled, including part-way through the inference itself.
@@ -70,4 +71,5 @@ internal static class OrtRun
             throw new OperationCanceledException(orEx.Message, orEx, cancellationToken);
         }
     }
+    #endregion
 }

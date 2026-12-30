@@ -4,19 +4,52 @@ using SkiaSharp;
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Coordinates detection, orientation classification and text recognition.
+/// </summary>
 public sealed partial class RapidOcr : IDisposable
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Name of the models directory.
+    /// </summary>
     public const string ModelsFolderName = "models";
+    /// <summary>
+    ///     Version directory containing the default models.
+    /// </summary>
     public const string ModelsVersion = "v5";
+    /// <summary>
+    ///     Filename of the default detector model.
+    /// </summary>
     public const string DefaultDetModelPath = "ch_PP-OCRv5_mobile_det.onnx";
+    /// <summary>
+    ///     Filename of the default classifier model.
+    /// </summary>
     public const string DefaultClsModelPath = "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx";
+    /// <summary>
+    ///     Filename of the default recognizer model.
+    /// </summary>
     public const string DefaultRecModelPath = "latin_PP-OCRv5_rec_mobile_infer.onnx";
+    /// <summary>
+    ///     Filename of the default character dictionary.
+    /// </summary>
     public const string DefaultKeysFilePath = "ppocrv5_latin_dict.txt";
 
+    /// <summary>
+    ///     Text detection stage.
+    /// </summary>
     private readonly TextDetector _textDetector = new TextDetector();
+    /// <summary>
+    ///     Orientation classification stage.
+    /// </summary>
     private readonly TextClassifier _textClassifier = new TextClassifier();
+    /// <summary>
+    ///     Text recognition stage.
+    /// </summary>
     private readonly TextRecognizer _textRecognizer = new TextRecognizer();
+    #endregion
 
+    #region InitModels
     /// <summary>
     ///     Initialize using default models (latin) and default options.
     /// </summary>
@@ -25,7 +58,9 @@ public sealed partial class RapidOcr : IDisposable
         using var sessionOptions = GetDefaultSessionOptions(numThread);
         InitModels(sessionOptions);
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
     ///     Initialize using default models (latin) and custom options.
     /// </summary>
@@ -38,7 +73,9 @@ public sealed partial class RapidOcr : IDisposable
 
         InitModels(detPath, clsPath, recPath, keysPath, op);
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
     ///     Initialize using custom models and default options.
     /// </summary>
@@ -47,7 +84,9 @@ public sealed partial class RapidOcr : IDisposable
         using var sessionOptions = GetDefaultSessionOptions(numThread);
         InitModels(detPath, clsPath, recPath, keysPath, sessionOptions);
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
     ///     Initialize using custom models and custom options.
     /// </summary>
@@ -55,7 +94,9 @@ public sealed partial class RapidOcr : IDisposable
     {
         InitModels(detPath, clsPath, recPath, keysPath, SameForAll(op));
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
     ///     Initialize using default models (latin) and per-model options.
     /// </summary>
@@ -68,7 +109,9 @@ public sealed partial class RapidOcr : IDisposable
 
         InitModels(detPath, clsPath, recPath, keysPath, sessionOptions);
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
     ///     Initialize using custom models and per-model options.
     /// </summary>
@@ -91,30 +134,36 @@ public sealed partial class RapidOcr : IDisposable
             _textRecognizer.InitModel(recPath, keysPath, rec.Options);
         }
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
-    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin" /> or
-    ///     <see cref="RapidOcrModelSet.PPOCRv6Small" />) and default options.
+    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PpocRv5Latin" /> or
+    ///     <see cref="RapidOcrModelSet.PpocRv6Small" />) and default options.
     /// </summary>
     public void InitModels(RapidOcrModelSet models, int numThread = 0)
     {
         using var sessionOptions = GetDefaultSessionOptions(numThread);
         InitModels(models, sessionOptions);
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
-    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin" /> or
-    ///     <see cref="RapidOcrModelSet.PPOCRv6Small" />) and custom options. The model set carries
+    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PpocRv5Latin" /> or
+    ///     <see cref="RapidOcrModelSet.PpocRv6Small" />) and custom options. The model set carries
     ///     the detector's per-version normalization, so v6 detectors are wired up correctly.
     /// </summary>
     public void InitModels(RapidOcrModelSet models, SessionOptions op)
     {
         InitModels(models, SameForAll(op));
     }
+    #endregion
 
+    #region InitModels
     /// <summary>
-    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin" /> or
-    ///     <see cref="RapidOcrModelSet.PPOCRv6Small" />) and per-model options, so each model can
+    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PpocRv5Latin" /> or
+    ///     <see cref="RapidOcrModelSet.PpocRv6Small" />) and per-model options, so each model can
     ///     use its own execution provider (see <see cref="RapidOcrSessionOptions" />).
     /// </summary>
     public void InitModels(RapidOcrModelSet models, RapidOcrSessionOptions sessionOptions)
@@ -137,7 +186,12 @@ public sealed partial class RapidOcr : IDisposable
             _textRecognizer.InitModel(models.RecModelPath, models.KeysPath, rec.Options);
         }
     }
+    #endregion
 
+    #region SameForAll
+    /// <summary>
+    ///     Uses the same session options for all three models.
+    /// </summary>
     private static RapidOcrSessionOptions SameForAll(SessionOptions op)
     {
         // Checked here rather than left to the per-model fallback: a null op was never "use the
@@ -145,6 +199,7 @@ public sealed partial class RapidOcr : IDisposable
         ArgumentNullException.ThrowIfNull(op);
         return new RapidOcrSessionOptions { Det = op, Cls = op, Rec = op };
     }
+    #endregion
 
     /// <summary>
     ///     The options one model is loaded with: the caller's own, left for them to dispose, or a
@@ -152,35 +207,61 @@ public sealed partial class RapidOcr : IDisposable
     /// </summary>
     private readonly struct ResolvedSessionOptions : IDisposable
     {
+        #region Fields and Properties
+        /// <summary>
+        ///     Whether the wrapper owns the options.
+        /// </summary>
         private readonly bool _owned;
 
+        /// <summary>
+        ///     Gets the resolved options.
+        /// </summary>
         public SessionOptions Options { get; }
+        #endregion
 
+        #region Constructor
+        /// <summary>
+        ///     Wraps session options and records ownership.
+        /// </summary>
         private ResolvedSessionOptions(SessionOptions options, bool owned)
         {
             Options = options;
             _owned = owned;
         }
+        #endregion
 
+        #region For
+        /// <summary>
+        ///     Resolves caller-supplied options or creates owned defaults.
+        /// </summary>
         public static ResolvedSessionOptions For(SessionOptions? options, int numThread)
         {
             return options is null
                 ? new ResolvedSessionOptions(GetDefaultSessionOptions(numThread), true)
                 : new ResolvedSessionOptions(options, false);
         }
+        #endregion
 
+        #region Dispose
+        /// <summary>
+        ///     Disposes options owned by this wrapper.
+        /// </summary>
         public void Dispose()
         {
             if (_owned) Options.Dispose();
         }
+        #endregion
     }
 
+    #region Detect
     /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     public OcrResult Detect(string path, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return Detect(path, options, null, cancellationToken);
     }
+    #endregion
 
+    #region Detect
     /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     // progress is deliberately not optional: with a default it would make Detect(path, options)
     // ambiguous against the overload above, which is the same call with everything defaulted.
@@ -195,13 +276,17 @@ public sealed partial class RapidOcr : IDisposable
         using var originSrc = SKBitmap.Decode(path);
         return Detect(originSrc, options, progress, cancellationToken);
     }
+    #endregion
 
+    #region Detect
     /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     public OcrResult Detect(SKBitmap originSrc, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return Detect(originSrc, options, null, cancellationToken);
     }
+    #endregion
 
+    #region Detect
     /// <summary>
     ///     Runs the detection.
     /// </summary>
@@ -233,7 +318,9 @@ public sealed partial class RapidOcr : IDisposable
             progress,
             cancellationToken);
     }
+    #endregion
 
+    #region DetectBoxes
     /// <summary>
     ///     Runs the detection stage only and returns the raw text boxes, skipping angle
     ///     classification and recognition. Mirrors Python rapidocr's
@@ -258,7 +345,9 @@ public sealed partial class RapidOcr : IDisposable
         using var originSrc = SKBitmap.Decode(path);
         return DetectBoxes(originSrc, options, cancellationToken);
     }
+    #endregion
 
+    #region DetectBoxes
     /// <summary>
     ///     Runs the detection stage only and returns the raw text boxes, skipping angle
     ///     classification and recognition.
@@ -284,7 +373,12 @@ public sealed partial class RapidOcr : IDisposable
 
         return textBoxes;
     }
+    #endregion
 
+    #region PrepareDetectorInput
+    /// <summary>
+    ///     Prepares the bitmap and coordinate transforms required by the detector.
+    /// </summary>
     /// <param name="cancellationToken">
     ///     Observed between the steps below. These run before the first stage and can dominate the
     ///     call on a large image — padding a 5184x6708 page allocates and blits some 140MB, around
@@ -371,21 +465,64 @@ public sealed partial class RapidOcr : IDisposable
             throw;
         }
     }
+    #endregion
 
+    /// <summary>
+    ///     Holds the prepared detector image, coordinate transforms and owned bitmaps.
+    /// </summary>
     private readonly struct DetectorInput : IDisposable
     {
+        #region Fields and Properties
+        /// <summary>
+        ///     Prepared image submitted to the detector.
+        /// </summary>
         public readonly SKBitmap Bitmap;
+        /// <summary>
+        ///     Detector input scaling parameters.
+        /// </summary>
         public readonly ScaleParam Scale;
+        /// <summary>
+        ///     Padding added around the original image.
+        /// </summary>
         private readonly int _outerPadding;
+        /// <summary>
+        ///     Padding added above the bounded image.
+        /// </summary>
         private readonly int _letterboxTop;
+        /// <summary>
+        ///     Horizontal ratio from bounded to original padded coordinates.
+        /// </summary>
         private readonly float _boundRatioW;
+        /// <summary>
+        ///     Vertical ratio from bounded to original padded coordinates.
+        /// </summary>
         private readonly float _boundRatioH;
+        /// <summary>
+        ///     Width of the original image.
+        /// </summary>
         private readonly int _originWidth;
+        /// <summary>
+        ///     Height of the original image.
+        /// </summary>
         private readonly int _originHeight;
+        /// <summary>
+        ///     Owned outer-padded bitmap, when allocated.
+        /// </summary>
         private readonly SKBitmap? _ownedOuter;
+        /// <summary>
+        ///     Owned bounded bitmap, when allocated.
+        /// </summary>
         private readonly SKBitmap? _ownedBounded;
+        /// <summary>
+        ///     Owned letterboxed bitmap, when allocated.
+        /// </summary>
         private readonly SKBitmap? _ownedLetterbox;
+        #endregion
 
+        #region Constructor
+        /// <summary>
+        ///     Initializes the prepared image, mapping data and owned resources.
+        /// </summary>
         public DetectorInput(SKBitmap bitmap, ScaleParam scale, int outerPadding, int letterboxTop,
             float boundRatioW, float boundRatioH, int originWidth, int originHeight,
             SKBitmap? ownedOuter, SKBitmap? ownedBounded, SKBitmap? ownedLetterbox)
@@ -402,7 +539,12 @@ public sealed partial class RapidOcr : IDisposable
             _ownedBounded = ownedBounded;
             _ownedLetterbox = ownedLetterbox;
         }
+        #endregion
 
+        #region MapToOriginal
+        /// <summary>
+        ///     Maps detector coordinates back to the original image in place.
+        /// </summary>
         // Map detector (letterboxed) coordinates back into the original image space,
         // undoing the vertical letterbox, bound-ratio rescale and outer padding. Mirrors
         // Python rapidocr's map_boxes_to_original. Points are mutated in place.
@@ -412,15 +554,25 @@ public sealed partial class RapidOcr : IDisposable
                 MapPointToOriginal(ref points[p], _outerPadding, _letterboxTop,
                     _boundRatioW, _boundRatioH, _originWidth, _originHeight);
         }
+        #endregion
 
+        #region Dispose
+        /// <summary>
+        ///     Releases the intermediate bitmaps owned by this input.
+        /// </summary>
         public void Dispose()
         {
             _ownedLetterbox?.Dispose();
             _ownedBounded?.Dispose();
             _ownedOuter?.Dispose();
         }
+        #endregion
     }
 
+    #region DetectOnce
+    /// <summary>
+    ///     Runs detection, orientation classification and recognition on prepared input.
+    /// </summary>
     private OcrResult DetectOnce(in DetectorInput input, float boxScoreThresh,
         float boxThresh, float unClipRatio, bool doAngle, bool mostAngle,
         bool returnWordBox, bool returnSingleCharBox, float textScore, float clsThresh,
@@ -569,7 +721,9 @@ public sealed partial class RapidOcr : IDisposable
             StrRes = strRes.ToString()
         };
     }
+    #endregion
 
+    #region MapPointToOriginal
     /// <summary>
     ///     Map a single detector-space point back into the original image's pixel space,
     ///     undoing the preprocessing transforms in reverse order. Mirrors Python rapidocr's
@@ -603,21 +757,33 @@ public sealed partial class RapidOcr : IDisposable
         point.X = Math.Clamp((int)MathF.Round(x), 0, originWidth);
         point.Y = Math.Clamp((int)MathF.Round(y), 0, originHeight);
     }
+    #endregion
 
+    #region GetText
+    /// <summary>
+    ///     Concatenates the recognized characters into text.
+    /// </summary>
     private static string GetText(string[]? chars)
     {
         if (chars is null || chars.Length == 0) return string.Empty;
 
         return string.Concat(chars);
     }
+    #endregion
 
+    #region Dispose
+    /// <summary>
+    ///     Releases the detector, classifier and recognizer resources.
+    /// </summary>
     public void Dispose()
     {
         _textClassifier.Dispose();
         _textRecognizer.Dispose();
         _textDetector.Dispose();
     }
+    #endregion
 
+    #region GetDefaultSessionOptions
     /// <summary>
     ///     Creates a new instance of SessionOptions configured with extended graph optimization and the specified
     ///     number of threads.
@@ -648,5 +814,6 @@ public sealed partial class RapidOcr : IDisposable
         op.IntraOpNumThreads = numThread;
         return op;
     }
+    #endregion
 }
 

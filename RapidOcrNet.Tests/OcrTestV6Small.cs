@@ -2,15 +2,12 @@
 
 namespace RapidOcrNet.Tests;
 
+/// <summary>
+///     Verifies PP-OCRv6 model initialization and small-model recognition.
+/// </summary>
 public class OcrTestV6Small
 {
-    private static readonly Lazy<RapidOcr> V6SmallEngine = new(() =>
-    {
-        var ocr = new RapidOcr();
-        ocr.InitModels(RapidOcrModelSet.PPOCRv6Small);
-        return ocr;
-    });
-
+    #region AssertSmokeTestPasses
     /// <summary>
     ///     Smoke test for PP-OCRv6: each size loads and produces non-empty output on a clean
     ///     English image. Exact-string assertions are intentionally omitted here because v6
@@ -36,28 +33,47 @@ public class OcrTestV6Small
         ocr.InitModels(models);
 
         using var originSrc = SKBitmap.Decode(path);
-        var ocrResult = ocr.Detect(originSrc, RapidOcrOptions.PPOCRv6);
+        var ocrResult = ocr.Detect(originSrc, RapidOcrOptions.PpocRv6);
 
         Assert.NotNull(ocrResult.TextBlocks);
         Assert.NotEmpty(ocrResult.TextBlocks);
         Assert.Contains(ocrResult.TextBlocks, b => !string.IsNullOrWhiteSpace(b.Text));
     }
 
+    #endregion
+
+    #region OcrV6SmokeTestTiny
     /// <inheritdoc cref="AssertSmokeTestPasses" />
     [V6Fact(V6Size.Tiny)]
     public void OcrV6SmokeTestTiny() => AssertSmokeTestPasses(V6Size.Tiny);
+    #endregion
 
+    #region OcrV6SmokeTestSmall
     /// <inheritdoc cref="AssertSmokeTestPasses" />
     [V6Fact(V6Size.Small)]
     public void OcrV6SmokeTestSmall() => AssertSmokeTestPasses(V6Size.Small);
+    #endregion
 
+    #region OcrV6SmokeTestMedium
     /// <inheritdoc cref="AssertSmokeTestPasses" />
     [V6Fact(V6Size.Medium)]
     public void OcrV6SmokeTestMedium() => AssertSmokeTestPasses(V6Size.Medium);
+    #endregion
 
-    // Expected text blocks for PP-OCRv6 small. Captured by running the small model with
-    // RapidOcrOptions.PPOCRv6 (the option set v6 is designed for) and verified by eye
-    // against the source images.
+    #region Fields and Properties
+    /// <summary>
+    ///     Lazily initialized pipeline using the v6 small models.
+    /// </summary>
+    private static readonly Lazy<RapidOcr> V6SmallEngine = new(() =>
+    {
+        var ocr = new RapidOcr();
+        ocr.InitModels(RapidOcrModelSet.PpocRv6Small);
+        return ocr;
+    });
+
+    /// <summary>
+    ///     Images and expected text-block results for the v6 small model.
+    /// </summary>
     public static IEnumerable<object[]> Images =>
     [
         [
@@ -228,8 +244,9 @@ public class OcrTestV6Small
         ]
     ];
 
-    // Expected per-word output for PP-OCRv6 small, captured with RapidOcrOptions.PPOCRv6
-    // and verified against the images. All entries are 100% correct for the small model.
+    /// <summary>
+    ///     Images and expected word-level results for the v6 small model.
+    /// </summary>
     public static IEnumerable<object[]> ImagesWords =>
     [
         ["empty_black.jpg", Array.Empty<string>()],
@@ -271,6 +288,9 @@ public class OcrTestV6Small
         ]
     ];
 
+    /// <summary>
+    ///     Tesseract test images and expected text-block results.
+    /// </summary>
     public static IEnumerable<object[]> TesseractImages =>
     [
         [
@@ -385,9 +405,11 @@ public class OcrTestV6Small
         ]
     ];
 
+    #endregion
+
+    #region OcrTextBlock
     /// <summary>
-    ///     Text-block recognition using the PP-OCRv6 small models. Mirrors <see cref="OcrTextBlock" />
-    ///     but with the v6 small engine and <see cref="RapidOcrOptions.PPOCRv6" /> options.
+    ///     Verifies text-block recognition using the PP-OCRv6 small models.
     /// </summary>
     [V6Theory(V6Size.Small)]
     [MemberData(nameof(Images))]
@@ -399,7 +421,7 @@ public class OcrTestV6Small
 
         using (var originSrc = SKBitmap.Decode(path))
         {
-            var ocrResult = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PPOCRv6);
+            var ocrResult = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PpocRv6);
 
             Helper.VisualDebugBbox(Path.ChangeExtension(path, "_ocr_v6_small.png"), originSrc, ocrResult);
 
@@ -411,10 +433,11 @@ public class OcrTestV6Small
         }
     }
 
+    #endregion
+
+    #region OcrWordBox
     /// <summary>
-    ///     Per-word bounding-box recognition using the PP-OCRv6 small models. Mirrors
-    ///     <see cref="OcrWordBox" /> but with the v6 small engine and
-    ///     <see cref="RapidOcrOptions.PPOCRv6" /> options.
+    ///     Verifies word-level bounding-box recognition using the PP-OCRv6 small models.
     /// </summary>
     [V6Theory(V6Size.Small)]
     [MemberData(nameof(ImagesWords))]
@@ -426,7 +449,7 @@ public class OcrTestV6Small
 
         using (var originSrc = SKBitmap.Decode(path))
         {
-            var ocrResult = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PPOCRv6 with { ReturnWordBox = true });
+            var ocrResult = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PpocRv6 with { ReturnWordBox = true });
 
             Helper.VisualDebugBbox(Path.ChangeExtension(path, "_ocr_word_v6_small.png"), originSrc, ocrResult);
 
@@ -441,6 +464,12 @@ public class OcrTestV6Small
         }
     }
 
+    #endregion
+
+    #region TesseractOcrTextBlock
+    /// <summary>
+    ///     Verifies text-block recognition for Tesseract test images.
+    /// </summary>
     [V6Theory(V6Size.Small)]
     [MemberData(nameof(TesseractImages))]
     public void TesseractOcrTextBlock(string path, string[] expected)
@@ -451,7 +480,7 @@ public class OcrTestV6Small
 
         using (var originSrc = SKBitmap.Decode(path))
         {
-            var ocrResult = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PPOCRv6);
+            var ocrResult = V6SmallEngine.Value.Detect(originSrc, RapidOcrOptions.PpocRv6);
 
             Helper.VisualDebugBbox(Path.ChangeExtension(path, "_ocr_v6_small.png"), originSrc, ocrResult);
 
@@ -462,4 +491,5 @@ public class OcrTestV6Small
             for (var s = 0; s < expected.Length; s++) Assert.Equal(expected[s], actual[s]);
         }
     }
+    #endregion
 }

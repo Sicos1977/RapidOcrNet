@@ -10,20 +10,34 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 public class AsyncTest
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Lazily initialized OCR engine shared by the tests.
+    /// </summary>
     private static readonly Lazy<RapidOcr> Engine = new(() =>
     {
         var ocr = new RapidOcr();
         ocr.InitModels();
         return ocr;
     });
+    #endregion
 
+    #region LoadImage
+    /// <summary>
+    ///     Loads a test image from the images directory.
+    /// </summary>
     private static SKBitmap LoadImage(string name)
     {
         var path = Path.Combine("images", name);
         Assert.True(File.Exists(path));
         return SKBitmap.Decode(path);
     }
+    #endregion
 
+    #region DetectAsyncMatchesDetect
+    /// <summary>
+    ///     Verifies that asynchronous recognition returns the synchronous text blocks.
+    /// </summary>
     [Fact]
     public async Task DetectAsyncMatchesDetect()
     {
@@ -36,7 +50,12 @@ public class AsyncTest
         Assert.Equal(sync.TextBlocks.Length, async.TextBlocks.Length);
         for (var i = 0; i < sync.TextBlocks.Length; i++) Assert.Equal(sync.TextBlocks[i].Text, async.TextBlocks[i].Text);
     }
+    #endregion
 
+    #region DetectAsyncFromPathMatchesDetectFromPath
+    /// <summary>
+    ///     Verifies that asynchronous path recognition returns the synchronous text.
+    /// </summary>
     [Fact]
     public async Task DetectAsyncFromPathMatchesDetectFromPath()
     {
@@ -47,7 +66,12 @@ public class AsyncTest
 
         Assert.Equal(sync.StrRes, async.StrRes);
     }
+    #endregion
 
+    #region DetectBoxesAsyncMatchesDetectBoxes
+    /// <summary>
+    ///     Verifies that asynchronous box detection preserves the synchronous box coordinates.
+    /// </summary>
     [Fact]
     public async Task DetectBoxesAsyncMatchesDetectBoxes()
     {
@@ -60,7 +84,12 @@ public class AsyncTest
         Assert.Equal(sync.Count, async.Count);
         for (var i = 0; i < sync.Count; i++) Assert.Equal(sync[i].BoxPoints, async[i].BoxPoints);
     }
+    #endregion
 
+    #region DetectBoxesAsyncFromPathMatchesDetectBoxesFromPath
+    /// <summary>
+    ///     Verifies that asynchronous path box detection returns the same number of boxes.
+    /// </summary>
     [Fact]
     public async Task DetectBoxesAsyncFromPathMatchesDetectBoxesFromPath()
     {
@@ -71,7 +100,12 @@ public class AsyncTest
 
         Assert.Equal(sync.Count, async.Count);
     }
+    #endregion
 
+    #region DetectAsyncThrowsWhenAlreadyCancelled
+    /// <summary>
+    ///     Verifies that an already-cancelled token cancels asynchronous recognition.
+    /// </summary>
     [Fact]
     public async Task DetectAsyncThrowsWhenAlreadyCancelled()
     {
@@ -83,7 +117,12 @@ public class AsyncTest
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => Engine.Value.DetectAsync(originSrc, RapidOcrOptions.Default, cancellationToken: cts.Token));
     }
+    #endregion
 
+    #region DetectBoxesAsyncThrowsWhenAlreadyCancelled
+    /// <summary>
+    ///     Verifies that an already-cancelled token cancels asynchronous box detection.
+    /// </summary>
     [Fact]
     public async Task DetectBoxesAsyncThrowsWhenAlreadyCancelled()
     {
@@ -95,7 +134,12 @@ public class AsyncTest
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => Engine.Value.DetectBoxesAsync(originSrc, RapidOcrOptions.Default, cts.Token));
     }
+    #endregion
 
+    #region DetectAsyncFromMissingPathThrowsFileNotFound
+    /// <summary>
+    ///     Verifies that a missing image path faults the asynchronous operation.
+    /// </summary>
     [Fact]
     public async Task DetectAsyncFromMissingPathThrowsFileNotFound()
     {
@@ -104,7 +148,12 @@ public class AsyncTest
         await Assert.ThrowsAsync<FileNotFoundException>(
             () => Engine.Value.DetectAsync("images/does-not-exist.png", RapidOcrOptions.Default));
     }
+    #endregion
 
+    #region DetectAsyncReportsProgress
+    /// <summary>
+    ///     Verifies that asynchronous recognition reports progress for detected lines.
+    /// </summary>
     [Fact]
     public async Task DetectAsyncReportsProgress()
     {
@@ -118,13 +167,20 @@ public class AsyncTest
         Assert.Equal(reports[0].Total, reports.Count);
         Assert.True(reports[0].Total >= result.TextBlocks.Length);
     }
+    #endregion
 
     /// <summary>
     ///     Invokes the handler inline, so reports are observed on the thread that produced them
     ///     rather than posted elsewhere and possibly missed. Same reasoning as in CancellationTest.
     /// </summary>
+    /// <param name="handler">Handler invoked for each progress report.</param>
     private sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
     {
+        #region Report
+        /// <summary>
+        ///     Invokes the progress handler on the reporting thread.
+        /// </summary>
         public void Report(T value) => handler(value);
+        #endregion
     }
 }

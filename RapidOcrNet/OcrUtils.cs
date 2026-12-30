@@ -3,8 +3,12 @@ using SkiaSharp;
 
 namespace RapidOcrNet;
 
+/// <summary>
+///     Provides image preprocessing and geometry helpers for the OCR pipeline.
+/// </summary>
 internal static class OcrUtils
 {
+    #region Fields and Properties
     /// <summary>
     ///     Sampling used for detector / classifier / recognizer network inputs. Python
     ///     uses cv2.INTER_LINEAR; bilinear sampling would be the natural analogue, but
@@ -19,7 +23,12 @@ internal static class OcrUtils
     ///     cv2.INTER_CUBIC; Mitchell is what the bundled ONNX models were tuned with.
     /// </summary>
     public static readonly SKSamplingOptions WarpSampling = new SKSamplingOptions(SKCubicResampler.Mitchell);
+    #endregion
 
+    #region SubtractMeanNormalize
+    /// <summary>
+    ///     Converts image pixels to a normalized channel-first model input tensor.
+    /// </summary>
     public static Tensor<float> SubtractMeanNormalize(SKBitmap src, float[] meanVals, float[] normVals)
     {
         const int batchSize = 1; // Currently a single image per batch, at index 0
@@ -101,7 +110,9 @@ internal static class OcrUtils
 
         return inputTensor;
     }
+    #endregion
 
+    #region ResizeImageWithinBounds
     /// <summary>
     ///     PP-OCR-style image bounding: first downscale so the longer side is ≤
     ///     <paramref name="maxSideLen" /> (Python <c>reduce_max_side</c>), then upscale if
@@ -149,13 +160,20 @@ internal static class OcrUtils
         owned = true;
         return resized;
     }
+    #endregion
 
+    #region RoundToMultiple32
+    /// <summary>
+    ///     Rounds a dimension to the nearest positive multiple of 32.
+    /// </summary>
     private static int RoundToMultiple32(int value)
     {
         var rounded = (int)Math.Round(value / 32.0) * 32;
         return Math.Max(rounded, 32);
     }
+    #endregion
 
+    #region ApplyVerticalLetterbox
     /// <summary>
     ///     Apply Python-style conditional vertical letterbox: only adds top+bottom padding
     ///     when the input is too wide (w/h &gt; widthHeightRatio) or too short (h &lt; minHeight).
@@ -195,7 +213,12 @@ internal static class OcrUtils
         paddingTop = padH;
         return padded;
     }
+    #endregion
 
+    #region MakePadding
+    /// <summary>
+    ///     Adds a white border around an image when padding is positive.
+    /// </summary>
     public static SKBitmap MakePadding(SKBitmap src, int padding)
     {
         if (padding <= 0) return src;
@@ -222,13 +245,20 @@ internal static class OcrUtils
 
         return newBmp;
     }
+    #endregion
 
+    #region GetThickness
+    /// <summary>
+    ///     Determines a drawing thickness from the smaller image dimension.
+    /// </summary>
     public static int GetThickness(SKBitmap boxImg)
     {
         var minSize = boxImg.Width > boxImg.Height ? boxImg.Height : boxImg.Width;
         return minSize / 1000 + 2;
     }
+    #endregion
 
+    #region GetPartImages
     /// <summary>
     ///     Crop and rectify every detection quad in <paramref name="textBoxes" />. Returns an
     ///     eagerly-allocated array; if any single crop throws partway through, all already
@@ -256,7 +286,9 @@ internal static class OcrUtils
             throw;
         }
     }
+    #endregion
 
+    #region GetPartImagesWithContext
     /// <summary>
     ///     Like <see cref="GetPartImages" /> but also records per-crop <see cref="CropContext" />
     ///     bookkeeping for later word-box inverse mapping. Same exception-safety contract.
@@ -285,7 +317,12 @@ internal static class OcrUtils
             throw;
         }
     }
+    #endregion
 
+    #region GetPerspectiveTransform
+    /// <summary>
+    ///     Calculates a perspective transform from a quadrilateral to a rectangle.
+    /// </summary>
     public static SKMatrix GetPerspectiveTransform(in SKPointI topLeft, in SKPointI topRight, in SKPointI botRight, in SKPointI botLeft,
         float width, float height)
     {
@@ -318,12 +355,22 @@ internal static class OcrUtils
         return persp.TryInvert(out var perspInv) ? perspInv : SKMatrix.Identity; // TODO - Check what's best to return
             // when not inv
     }
+    #endregion
 
+    #region GetRotateCropImage
+    /// <summary>
+    ///     Crops and rectifies a detected text quadrilateral.
+    /// </summary>
     public static SKBitmap GetRotateCropImage(SKBitmap src, SKPointI[] box)
     {
         return GetRotateCropImage(src, box, out _);
     }
+    #endregion
 
+    #region GetRotateCropImage
+    /// <summary>
+    ///     Crops and rectifies a text quadrilateral and records its inverse-mapping context.
+    /// </summary>
     public static SKBitmap GetRotateCropImage(SKBitmap src, SKPointI[] box, out CropContext context)
     {
         System.Diagnostics.Debug.Assert(box.Length == 4);
@@ -439,7 +486,12 @@ internal static class OcrUtils
 
         return partImg;
     }
+    #endregion
 
+    #region BitmapRotateClockWise180
+    /// <summary>
+    ///     Creates a copy of the image rotated by 180 degrees.
+    /// </summary>
     public static SKBitmap BitmapRotateClockWise180(SKBitmap src)
     {
         var rotated = new SKBitmap(src.Info);
@@ -455,7 +507,12 @@ internal static class OcrUtils
 
         return rotated;
     }
+    #endregion
 
+    #region BitmapRotateClockWise90
+    /// <summary>
+    ///     Creates a copy of the image rotated 90 degrees clockwise.
+    /// </summary>
     public static SKBitmap BitmapRotateClockWise90(SKBitmap src)
     {
         var info = src.Info;
@@ -474,7 +531,9 @@ internal static class OcrUtils
 
         return rotated;
     }
+    #endregion
 
+    #region BitmapRotateCounterClockWise90
     /// <summary>
     ///     Counter-clockwise 90° rotation matching <c>numpy.rot90</c> (k=1, default axes).
     ///     Used as the pre-recognition rotation for tall (vertical) crops, so that the
@@ -498,4 +557,5 @@ internal static class OcrUtils
 
         return rotated;
     }
+    #endregion
 }

@@ -9,28 +9,16 @@ namespace RapidOcrNet.Tests;
 /// </summary>
 public class ColorTypeTest
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Lazily initialized OCR engine shared by the tests.
+    /// </summary>
     private static readonly Lazy<RapidOcr> Engine = new(() =>
     {
         var ocr = new RapidOcr();
         ocr.InitModels();
         return ocr;
     });
-
-    private static SKBitmap LoadImageBgra8888(string name)
-    {
-        // Base color type depends on platform. Rgba8888 is default on macOS, Bgra8888 is default on Windows.
-        // We force Bgra8888 for the purpose of testing - images are re-converted to Rgba8888 later on.
-
-        var path = Path.Combine("images", name);
-        Assert.True(File.Exists(path));
-        
-        var image = SKBitmap.Decode(path);
-        if (image.ColorType == SKColorType.Bgra8888) return image;
-
-        var bgra = image.Copy(SKColorType.Bgra8888);
-        image.Dispose();
-        return bgra;
-    }
 
     /// <summary>
     ///     Images chosen for colour, not for text. Channel order cannot be pinned on a page of black
@@ -46,7 +34,33 @@ public class ColorTypeTest
         ["254.jpg"],
         ["en_rec.jpg"]
     ];
+    #endregion
 
+    #region LoadImageBgra8888
+    /// <summary>
+    ///     Loads a test image and converts it to BGRA if needed.
+    /// </summary>
+    private static SKBitmap LoadImageBgra8888(string name)
+    {
+        // Base color type depends on platform. Rgba8888 is default on macOS, Bgra8888 is default on Windows.
+        // We force Bgra8888 for the purpose of testing - images are re-converted to Rgba8888 later on.
+
+        var path = Path.Combine("images", name);
+        Assert.True(File.Exists(path));
+        
+        var image = SKBitmap.Decode(path);
+        if (image.ColorType == SKColorType.Bgra8888) return image;
+
+        var bgra = image.Copy(SKColorType.Bgra8888);
+        image.Dispose();
+        return bgra;
+    }
+    #endregion
+
+    #region DetectReadsRgba8888TheSameAsBgra8888
+    /// <summary>
+    ///     Verifies equivalent recognition for images stored in RGBA and BGRA order.
+    /// </summary>
     [Theory]
     [MemberData(nameof(ColourfulImages))]
     public void DetectReadsRgba8888TheSameAsBgra8888(string name)
@@ -67,7 +81,12 @@ public class ColorTypeTest
         Assert.Equal(fromBgra.TextBlocks.Length, fromRgba.TextBlocks.Length);
         Assert.Equal(fromBgra.StrRes, fromRgba.StrRes);
     }
+    #endregion
 
+    #region DetectBoxesReadsRgba8888TheSameAsBgra8888
+    /// <summary>
+    ///     Verifies equivalent detected boxes and scores for RGBA and BGRA images.
+    /// </summary>
     [Fact]
     public void DetectBoxesReadsRgba8888TheSameAsBgra8888()
     {
@@ -86,7 +105,12 @@ public class ColorTypeTest
             Assert.Equal(fromBgra[i].Score, fromRgba[i].Score);
         }
     }
+    #endregion
 
+    #region UnsupportedColourTypeIsRejectedWithAUsefulMessage
+    /// <summary>
+    ///     Verifies that an unsupported pixel format produces an informative error.
+    /// </summary>
     [Fact]
     public void UnsupportedColourTypeIsRejectedWithAUsefulMessage()
     {
@@ -103,4 +127,5 @@ public class ColorTypeTest
         Assert.Contains(nameof(SKColorType.Rgb565), ex.Message);
         Assert.Contains(nameof(SKColorType.Rgba8888), ex.Message);
     }
+    #endregion
 }

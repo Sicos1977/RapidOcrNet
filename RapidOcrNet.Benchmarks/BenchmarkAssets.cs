@@ -11,19 +11,31 @@ namespace RapidOcrNet.Benchmarks;
 /// BenchmarkDotNet compiles and runs each benchmark from a <i>generated</i> project whose
 /// output folder is not this project's output folder, so anything relying on
 /// <c>CopyToOutputDirectory</c> plus a relative path (which is how
-/// <see cref="RapidOcrModelSet.PPOCRv6Small"/> and friends are written) would not be found
+/// <see cref="RapidOcrModelSet.PpocRv6Small"/> and friends are written) would not be found
 /// at run time. Everything is therefore addressed by absolute path, anchored on the
 /// solution file found by walking up from the assembly location.
 /// </remarks>
 internal static class BenchmarkAssets
 {
+    #region Fields and Properties
+    /// <summary>
+    ///     Solution file used to locate the repository root.
+    /// </summary>
     private const string SolutionFileName = "RapidOcrNet.sln";
 
-    /// <summary>Root of the checkout, i.e. the folder holding <c>RapidOcrNet.sln</c>.</summary>
+    /// <summary>
+    ///     Root of the checkout, i.e. the folder holding <c>RapidOcrNet.sln</c>.
+    /// </summary>
     public static string RepoRoot { get; } = FindRepoRoot();
 
+    /// <summary>
+    ///     Gets the directory containing model files.
+    /// </summary>
     private static string ModelsRoot => Path.Combine(RepoRoot, "RapidOcrNet", "models");
 
+    /// <summary>
+    ///     Gets the directory containing benchmark images.
+    /// </summary>
     private static string ImagesRoot => Path.Combine(RepoRoot, "RapidOcrNet.Tests", "images");
 
     /// <summary>
@@ -31,7 +43,7 @@ internal static class BenchmarkAssets
     /// constants (and the PP-OCRv5 classifier, which v6 has no replacement for) come
     /// straight from the library preset so the benchmark cannot drift from it.
     /// </summary>
-    public static RapidOcrModelSet PPOCRv6Small { get; } = RapidOcrModelSet.PPOCRv6Small with
+    public static RapidOcrModelSet PpocRv6Small { get; } = RapidOcrModelSet.PpocRv6Small with
     {
         DetModelPath = Path.Combine(ModelsRoot, "v6", "PP-OCRv6_det_small.onnx"),
         ClsModelPath = Path.Combine(ModelsRoot, "v5", "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx"),
@@ -47,7 +59,7 @@ internal static class BenchmarkAssets
     /// The three cover the shapes that matter for a CPU/GPU comparison:
     /// <list type="bullet">
     /// <item><description><c>en.jpg</c> (709x132) - detector-dominated. Note that source
-    /// size is not detector cost: <see cref="RapidOcrOptions.PPOCRv6"/> resizes the
+    /// size is not detector cost: <see cref="RapidOcrOptions.PpocRv6"/> resizes the
     /// <i>short</i> side up to <see cref="RapidOcrOptions.LimitSideLen"/>, so this strip is
     /// fed to the detector at ~3956x736 and is the heaviest detector input of the three.</description></item>
     /// <item><description><c>img_11.jpg</c> (1280x720) - a mid-size photo with few lines.</description></item>
@@ -64,22 +76,28 @@ internal static class BenchmarkAssets
         ["img_11.jpg"] = Path.Combine(ImagesRoot, "img_11.jpg"),
         ["2108.11480_1.png"] = Path.Combine(ImagesRoot, "2108.11480_1.png")
     };
+    #endregion
 
-    /// <summary>Decodes one of the <see cref="Images"/> entries by key.</summary>
+    #region LoadImage
+    /// <summary>
+    ///     Decodes one of the <see cref="Images"/> entries by key.
+    /// </summary>
     public static SKBitmap LoadImage(string key)
     {
         var path = Images[key];
         return SKBitmap.Decode(path)
                ?? throw new InvalidOperationException($"Could not decode image '{path}'.");
     }
+    #endregion
 
+    #region EnsureAvailable
     /// <summary>
     /// Throws with an actionable message if any model or image is missing, rather than
     /// letting ONNX Runtime fail deep inside a benchmark iteration.
     /// </summary>
     public static void EnsureAvailable()
     {
-        var models = PPOCRv6Small;
+        var models = PpocRv6Small;
         foreach (var path in new[] { models.DetModelPath, models.ClsModelPath, models.RecModelPath, models.KeysPath })
         {
             if (!File.Exists(path))
@@ -98,7 +116,12 @@ internal static class BenchmarkAssets
             }
         }
     }
+    #endregion
 
+    #region FindRepoRoot
+    /// <summary>
+    ///     Finds the repository root by walking upward from the execution directories.
+    /// </summary>
     private static string FindRepoRoot()
     {
         // AppContext.BaseDirectory points at whichever bin folder is executing - this
@@ -118,4 +141,5 @@ internal static class BenchmarkAssets
             $"Could not locate '{SolutionFileName}' above '{AppContext.BaseDirectory}' or " +
             $"'{Environment.CurrentDirectory}'. Run the benchmarks from inside the repository.");
     }
+    #endregion
 }
