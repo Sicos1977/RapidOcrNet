@@ -86,7 +86,7 @@ public class PerModelProviderBenchmarks
     {
         BenchmarkAssets.EnsureAvailable();
 
-        if (layout.Uses(ExecutionProviderKind.WebGpu) && !ExecutionProviders.IsWebGpuAvailable(out string? error))
+        if (layout.Uses(ExecutionProviderKind.WebGpu) && !ExecutionProviders.IsWebGpuAvailable(out var error))
         {
             throw new InvalidOperationException(
                 $"WebGPU execution provider unavailable, refusing to report {layout} as a CPU-speed result: {error}");
@@ -95,7 +95,7 @@ public class PerModelProviderBenchmarks
         _bitmap = BenchmarkAssets.LoadImage(Image);
 
         var ocr = new RapidOcr();
-        using (PerModelSessionOptions sessionOptions = ExecutionProviders.CreatePerModel(layout))
+        using (var sessionOptions = ExecutionProviders.CreatePerModel(layout))
         {
             ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions.Options);
         }

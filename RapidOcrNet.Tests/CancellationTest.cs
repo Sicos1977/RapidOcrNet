@@ -5,10 +5,10 @@ using SkiaSharp;
 namespace RapidOcrNet.Tests;
 
 /// <summary>
-/// Cancellation of a
-/// <see cref="RapidOcr.Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)"/>
-/// call. These pin that the token is observed at every boundary where it can be, that it is
-/// observed inside the ONNX runs themselves, and that giving up leaves nothing behind.
+///     Cancellation of a
+///     <see cref="RapidOcr.Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
+///     call. These pin that the token is observed at every boundary where it can be, that it is
+///     observed inside the ONNX runs themselves, and that giving up leaves nothing behind.
 /// </summary>
 public class CancellationTest
 {
@@ -40,7 +40,7 @@ public class CancellationTest
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        using SKBitmap originSrc = LoadImage("en_rec.jpg");
+        using var originSrc = LoadImage("en_rec.jpg");
 
         Assert.Throws<OperationCanceledException>(
             () => Engine.Value.Detect(originSrc, RapidOcrOptions.Default, cancellationToken: cts.Token));
@@ -52,7 +52,7 @@ public class CancellationTest
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        using SKBitmap originSrc = LoadImage("en_rec.jpg");
+        using var originSrc = LoadImage("en_rec.jpg");
 
         Assert.Throws<OperationCanceledException>(
             () => Engine.Value.DetectBoxes(originSrc, RapidOcrOptions.Default, cts.Token));
@@ -65,7 +65,7 @@ public class CancellationTest
         // token exists for: recognition is one inference per detected line, so the call returns
         // after the line in flight rather than after the whole page.
         using var cts = new CancellationTokenSource();
-        using SKBitmap originSrc = LoadImage("en_rec.jpg");
+        using var originSrc = LoadImage("en_rec.jpg");
 
         cts.CancelAfter(TimeSpan.FromMilliseconds(1));
 
@@ -121,9 +121,9 @@ public class CancellationTest
     }
 
     /// <summary>
-    /// Invokes the handler inline. <see cref="Progress{T}"/> posts to a synchronization context,
-    /// so with none installed its reports land on the thread pool and a test could assert against
-    /// a list that has not filled yet — passing whether or not anything was ever reported.
+    ///     Invokes the handler inline. <see cref="Progress{T}" /> posts to a synchronization context,
+    ///     so with none installed its reports land on the thread pool and a test could assert against
+    ///     a list that has not filled yet — passing whether or not anything was ever reported.
     /// </summary>
     private sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
     {
@@ -134,7 +134,7 @@ public class CancellationTest
     public void ProgressIsReportedOncePerRecognisedLine()
     {
         var reports = new List<(int Completed, int Total)>();
-        using SKBitmap originSrc = LoadImage("en_rec.jpg");
+        using var originSrc = LoadImage("en_rec.jpg");
 
         var result = Engine.Value.Detect(originSrc, RapidOcrOptions.Default,
             new SyncProgress<(int Completed, int Total)>(reports.Add),
@@ -143,7 +143,7 @@ public class CancellationTest
         Assert.NotEmpty(reports);
 
         // One report per detected line, counting up, with a total that never moves.
-        int total = reports[0].Total;
+        var total = reports[0].Total;
         Assert.Equal(total, reports.Count);
         Assert.Equal(Enumerable.Range(1, total), reports.Select(r => r.Completed));
         Assert.All(reports, r => Assert.Equal(total, r.Total));
@@ -171,9 +171,9 @@ public class CancellationTest
         // the stages' own `when (ex is not OperationCanceledException)` filters rethrow before
         // their diagnostic write. Keeping it as InnerException is what leaves it diagnosable.
         var engine = Engine.Value;
-        using SKBitmap originSrc = LoadImage(FewBoxImage);
+        using var originSrc = LoadImage(FewBoxImage);
 
-        long warmMs = MeasureWarm(engine, originSrc);
+        var warmMs = MeasureWarm(engine, originSrc);
 
         var inners = await SweepCancellations(engine, originSrc,
             f => TimeSpan.FromMilliseconds(warmMs * f),
@@ -197,9 +197,9 @@ public class CancellationTest
         // Same few-box image as above, and doubly suited here: at one thread the inference loses
         // its parallelism while the Skia preprocessing largely keeps its own, so the run takes an
         // even larger share of the call than it does on the shared engine.
-        using SKBitmap originSrc = LoadImage(FewBoxImage);
+        using var originSrc = LoadImage(FewBoxImage);
 
-        long warmMs = MeasureWarm(ocr, originSrc);
+        var warmMs = MeasureWarm(ocr, originSrc);
 
         var inners = await SweepCancellations(ocr, originSrc,
             f => TimeSpan.FromMilliseconds(warmMs * f),
@@ -209,40 +209,40 @@ public class CancellationTest
     }
 
     /// <summary>
-    /// For the test that pins cancellation reaching the ONNX run. 2500x1406, and — the part that
-    /// matters — only about three text boxes, so the contour work after the run costs almost
-    /// nothing and the run is most of the detector stage. A timer aimed at the stage lands in the
-    /// run nearly every time.
+    ///     For the test that pins cancellation reaching the ONNX run. 2500x1406, and — the part that
+    ///     matters — only about three text boxes, so the contour work after the run costs almost
+    ///     nothing and the run is most of the detector stage. A timer aimed at the stage lands in the
+    ///     run nearly every time.
     /// </summary>
     private const string FewBoxImage = "img_11_large.jpg";
 
     /// <summary>
-    /// For the test that pins the check after the detector stage. 5184x6708 and around a hundred
-    /// text boxes, so the post-run contour work — a Skia mask render per box in
-    /// <c>GetScore</c> — is long, which is exactly the window that check protects.
+    ///     For the test that pins the check after the detector stage. 5184x6708 and around a hundred
+    ///     text boxes, so the post-run contour work — a Skia mask render per box in
+    ///     <c>GetScore</c> — is long, which is exactly the window that check protects.
     /// </summary>
     /// <remarks>
-    /// Under <see cref="RapidOcrOptions.Default"/> its size does not reach the model:
-    /// <c>ImgResize = 1024</c> caps the detector's long side, so the source is scaled down before
-    /// inference and the stage grows only 172ms to 260ms against the 2500x1406 image, while
-    /// <c>PrepareDetectorInput</c> — which is what pays for the extra pixels — grows 96ms to
-    /// 922ms. Here that buys a long protected tail and a stable measurement.
-    /// <para>
-    /// The cap is doing that, not the detector. Inference cost tracks the input area almost
-    /// linearly: raising <c>ImgResize</c> past this image's long side feeds the model the full
-    /// 5184x6656 and the stage goes to about 8.7 seconds, some forty times the default. Any test
-    /// timing the stage is timing the capped input, and would need rewriting if these options
-    /// changed.
-    /// </para>
+    ///     Under <see cref="RapidOcrOptions.Default" /> its size does not reach the model:
+    ///     <c>ImgResize = 1024</c> caps the detector's long side, so the source is scaled down before
+    ///     inference and the stage grows only 172ms to 260ms against the 2500x1406 image, while
+    ///     <c>PrepareDetectorInput</c> — which is what pays for the extra pixels — grows 96ms to
+    ///     922ms. Here that buys a long protected tail and a stable measurement.
+    ///     <para>
+    ///         The cap is doing that, not the detector. Inference cost tracks the input area almost
+    ///         linearly: raising <c>ImgResize</c> past this image's long side feeds the model the full
+    ///         5184x6656 and the stage goes to about 8.7 seconds, some forty times the default. Any test
+    ///         timing the stage is timing the capped input, and would need rewriting if these options
+    ///         changed.
+    ///     </para>
     /// </remarks>
     private const string TimedImage = "2108.11480_1_very_large.png";
 
     /// <summary>
-    /// Where the two halves of a <see cref="RapidOcr.DetectBoxes(SKBitmap, RapidOcrOptions, CancellationToken)"/>
-    /// call fall on this machine. The split matters: <c>PrepareDetectorInput</c> runs first and
-    /// has no cancellation check of its own, and on a large image it is most of the wall time —
-    /// about 900ms of 1150ms here. A delay expressed as a fraction of the total would land there
-    /// almost every time and never reach the inference it was meant to interrupt.
+    ///     Where the two halves of a <see cref="RapidOcr.DetectBoxes(SKBitmap, RapidOcrOptions, CancellationToken)" />
+    ///     call fall on this machine. The split matters: <c>PrepareDetectorInput</c> runs first and
+    ///     has no cancellation check of its own, and on a large image it is most of the wall time —
+    ///     about 900ms of 1150ms here. A delay expressed as a fraction of the total would land there
+    ///     almost every time and never reach the inference it was meant to interrupt.
     /// </summary>
     private readonly record struct DetectorTiming(long TotalMs, long DetectorStageMs)
     {
@@ -250,31 +250,31 @@ public class CancellationTest
         public long PreprocessMs => TotalMs - DetectorStageMs;
 
         /// <summary>
-        /// A delay landing <paramref name="fraction"/> of the way through the detector stage —
-        /// the ONNX run and the contour work after it, which is the only interruptible part.
+        ///     A delay landing <paramref name="fraction" /> of the way through the detector stage —
+        ///     the ONNX run and the contour work after it, which is the only interruptible part.
         /// </summary>
         public TimeSpan IntoDetectorStage(double fraction)
-            => TimeSpan.FromMilliseconds(PreprocessMs + (DetectorStageMs * fraction));
+            => TimeSpan.FromMilliseconds(PreprocessMs + DetectorStageMs * fraction);
     }
 
     /// <summary>
-    /// Measured once for the class: several warm calls plus a full pipeline pass are not cheap on
-    /// an image this size, and every test placing a delay wants the same two numbers.
+    ///     Measured once for the class: several warm calls plus a full pipeline pass are not cheap on
+    ///     an image this size, and every test placing a delay wants the same two numbers.
     /// </summary>
     private static readonly Lazy<DetectorTiming> Timing = new(() => MeasureDetector(Engine.Value));
 
     /// <summary>
-    /// Warms <paramref name="engine"/> on <paramref name="image"/> and returns the fastest of
-    /// several detections. The fastest, not one sample: deadlines are derived from this figure, and
-    /// an unlucky slow sample would push them past the end of the call so they never fire at all.
-    /// Biasing low errs towards cancelling early, which is still inside the call.
+    ///     Warms <paramref name="engine" /> on <paramref name="image" /> and returns the fastest of
+    ///     several detections. The fastest, not one sample: deadlines are derived from this figure, and
+    ///     an unlucky slow sample would push them past the end of the call so they never fire at all.
+    ///     Biasing low errs towards cancelling early, which is still inside the call.
     /// </summary>
     private static long MeasureWarm(RapidOcr engine, SKBitmap image)
     {
         engine.DetectBoxes(image, RapidOcrOptions.Default);   // warm
 
-        long totalMs = long.MaxValue;
-        for (int i = 0; i < 3; i++)
+        var totalMs = long.MaxValue;
+        for (var i = 0; i < 3; i++)
         {
             var sw = Stopwatch.StartNew();
             engine.DetectBoxes(image, RapidOcrOptions.Default);
@@ -286,9 +286,9 @@ public class CancellationTest
 
     private static DetectorTiming MeasureDetector(RapidOcr engine)
     {
-        using SKBitmap image = LoadImage(TimedImage);
+        using var image = LoadImage(TimedImage);
 
-        long totalMs = MeasureWarm(engine, image);
+        var totalMs = MeasureWarm(engine, image);
 
         // DbNetTime is timed from inside DetectOnce, after PrepareDetectorInput has returned, so
         // it is exactly the detector stage and the remainder is the preprocessing.
@@ -298,18 +298,18 @@ public class CancellationTest
     }
 
     /// <summary>
-    /// Cancels a <see cref="RapidOcr.DetectBoxesAsync(SKBitmap, RapidOcrOptions, CancellationToken)"/>
-    /// at each of <paramref name="fractions"/> and collects the inner exception of every
-    /// cancellation observed. An <see cref="OnnxRuntimeException"/> inside one is the terminate
-    /// path's signature — the delay reached the running inference. A null means the cancellation
-    /// was seen at a plain check either side of it, and no entry at all means the call finished
-    /// before its deadline.
+    ///     Cancels a <see cref="RapidOcr.DetectBoxesAsync(SKBitmap, RapidOcrOptions, CancellationToken)" />
+    ///     at each of <paramref name="fractions" /> and collects the inner exception of every
+    ///     cancellation observed. An <see cref="OnnxRuntimeException" /> inside one is the terminate
+    ///     path's signature — the delay reached the running inference. A null means the cancellation
+    ///     was seen at a plain check either side of it, and no entry at all means the call finished
+    ///     before its deadline.
     /// </summary>
     private static async Task<List<Exception?>> SweepCancellations(
         RapidOcr engine, SKBitmap image, Func<double, TimeSpan> deadlineFor, double[] fractions)
     {
         var inners = new List<Exception?>();
-        foreach (double fraction in fractions)
+        foreach (var fraction in fractions)
         {
             using var cts = new CancellationTokenSource();
             cts.CancelAfter(deadlineFor(fraction));
@@ -355,7 +355,7 @@ public class CancellationTest
         // tolerance below.
         var engine = Engine.Value;
         var timing = Timing.Value;
-        using SKBitmap originSrc = LoadImage(TimedImage);
+        using var originSrc = LoadImage(TimedImage);
 
         Assert.True(timing.DetectorStageMs >= 40,
             $"The detector stage runs for {timing.DetectorStageMs}ms here, too short to place a delay inside it.");
@@ -367,7 +367,7 @@ public class CancellationTest
         // length of the contour work — far more than either.
         var granularity = TimeSpan.FromMilliseconds(50);
 
-        foreach (double fraction in new[] { 0.6, 0.7, 0.8 })
+        foreach (var fraction in new[] { 0.6, 0.7, 0.8 })
         {
             var deadline = timing.IntoDetectorStage(fraction);
             using var cts = new CancellationTokenSource();
@@ -391,9 +391,9 @@ public class CancellationTest
     }
 
     /// <summary>
-    /// Comfortably below the cost of the work these tests require to be skipped — preprocessing
-    /// is around 900ms on the timed image and decoding it around 250ms — and comfortably above
-    /// the nothing a cancelled call should actually do.
+    ///     Comfortably below the cost of the work these tests require to be skipped — preprocessing
+    ///     is around 900ms on the timed image and decoding it around 250ms — and comfortably above
+    ///     the nothing a cancelled call should actually do.
     /// </summary>
     private static readonly TimeSpan ImmediatelyEnough = TimeSpan.FromMilliseconds(200);
 
@@ -404,7 +404,7 @@ public class CancellationTest
         // had already given up still paid for it: on this image MakePadding alone allocates and
         // blits a bitmap of some 140MB, about 900ms, before the token was so much as looked at.
         var engine = Engine.Value;
-        using SKBitmap originSrc = LoadImage(TimedImage);
+        using var originSrc = LoadImage(TimedImage);
 
         engine.DetectBoxes(originSrc, RapidOcrOptions.Default);   // warm, so this times work and not JIT
 
@@ -426,7 +426,7 @@ public class CancellationTest
         // The path overloads decode before they preprocess, which on this image is another
         // quarter of a second of work owed to a caller who is no longer waiting for it.
         var engine = Engine.Value;
-        string path = Path.Combine("images", TimedImage);
+        var path = Path.Combine("images", TimedImage);
         Assert.True(File.Exists(path));
 
         using var cts = new CancellationTokenSource();
@@ -445,7 +445,7 @@ public class CancellationTest
     public void DetectBoxesFromPathWithAnAlreadyCancelledTokenSkipsDecoding()
     {
         var engine = Engine.Value;
-        string path = Path.Combine("images", TimedImage);
+        var path = Path.Combine("images", TimedImage);
 
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -466,15 +466,15 @@ public class CancellationTest
         // still goes straight to InferenceSession.Run. Both must produce the same boxes: the
         // overload carries the session's own output names, so it is meant to be a pure
         // pass-through, and this is what would catch it if it ever stopped being one.
-        using SKBitmap a = LoadImage("en_rec.jpg");
-        using SKBitmap b = LoadImage("en_rec.jpg");
+        using var a = LoadImage("en_rec.jpg");
+        using var b = LoadImage("en_rec.jpg");
         using var cts = new CancellationTokenSource();
 
         var fastPath = Engine.Value.DetectBoxes(a, RapidOcrOptions.Default, CancellationToken.None);
         var runOptionsPath = Engine.Value.DetectBoxes(b, RapidOcrOptions.Default, cts.Token);
 
         Assert.Equal(fastPath.Count, runOptionsPath.Count);
-        for (int i = 0; i < fastPath.Count; i++)
+        for (var i = 0; i < fastPath.Count; i++)
         {
             Assert.Equal(fastPath[i].BoxPoints, runOptionsPath[i].BoxPoints);
             Assert.Equal(fastPath[i].Score, runOptionsPath[i].Score);
@@ -486,8 +486,8 @@ public class CancellationTest
     {
         // Same guard across the full pipeline, so the classifier and recognizer runs are covered
         // too and not just the detector's.
-        using SKBitmap a = LoadImage("en_rec.jpg");
-        using SKBitmap b = LoadImage("en_rec.jpg");
+        using var a = LoadImage("en_rec.jpg");
+        using var b = LoadImage("en_rec.jpg");
         using var cts = new CancellationTokenSource();
 
         var fastPath = Engine.Value.Detect(a, RapidOcrOptions.Default, cancellationToken: CancellationToken.None);
@@ -501,16 +501,13 @@ public class CancellationTest
     {
         // The default path has to stay byte-for-byte what it was: CancellationToken.None must
         // produce exactly the result the parameterless overload does.
-        using SKBitmap a = LoadImage("en_rec.jpg");
-        using SKBitmap b = LoadImage("en_rec.jpg");
+        using var a = LoadImage("en_rec.jpg");
+        using var b = LoadImage("en_rec.jpg");
 
         var withoutToken = Engine.Value.Detect(a, RapidOcrOptions.Default);
         var withToken = Engine.Value.Detect(b, RapidOcrOptions.Default, cancellationToken: CancellationToken.None);
 
         Assert.Equal(withoutToken.TextBlocks.Length, withToken.TextBlocks.Length);
-        for (int i = 0; i < withoutToken.TextBlocks.Length; i++)
-        {
-            Assert.Equal(withoutToken.TextBlocks[i].Text, withToken.TextBlocks[i].Text);
-        }
+        for (var i = 0; i < withoutToken.TextBlocks.Length; i++) Assert.Equal(withoutToken.TextBlocks[i].Text, withToken.TextBlocks[i].Text);
     }
 }

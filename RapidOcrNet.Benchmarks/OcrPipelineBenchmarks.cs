@@ -82,7 +82,7 @@ public class OcrPipelineBenchmarks
     {
         BenchmarkAssets.EnsureAvailable();
 
-        if (kind == ExecutionProviderKind.WebGpu && !ExecutionProviders.IsWebGpuAvailable(out string? error))
+        if (kind == ExecutionProviderKind.WebGpu && !ExecutionProviders.IsWebGpuAvailable(out var error))
         {
             throw new InvalidOperationException(
                 $"WebGPU execution provider unavailable, refusing to report it as a CPU-speed result: {error}");
@@ -91,7 +91,7 @@ public class OcrPipelineBenchmarks
         _bitmap = BenchmarkAssets.LoadImage(Image);
 
         var ocr = new RapidOcr();
-        using (SessionOptions sessionOptions = ExecutionProviders.Create(kind))
+        using (var sessionOptions = ExecutionProviders.Create(kind))
         {
             ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions);
         }

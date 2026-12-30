@@ -4,15 +4,15 @@ using SkiaSharp;
 namespace RapidOcrNet.Tests;
 
 /// <summary>
-/// Covers <see cref="RapidOcrSessionOptions"/> — loading the detector, classifier and recognizer
-/// each with its own <see cref="SessionOptions"/> (issue #51).
+///     Covers <see cref="RapidOcrSessionOptions" /> — loading the detector, classifier and recognizer
+///     each with its own <see cref="SessionOptions" /> (issue #51).
 /// </summary>
 /// <remarks>
-/// The tests run on CPU, so they cannot show a provider actually being picked per model. What
-/// they pin is the part that can go wrong on any machine: a pipeline built from mixed explicit and
-/// defaulted slots reads the same as the single-options one, and ownership is right — the caller's
-/// options survive <c>InitModels</c>, and the defaults we build for null slots are not leaked into
-/// the caller's hands.
+///     The tests run on CPU, so they cannot show a provider actually being picked per model. What
+///     they pin is the part that can go wrong on any machine: a pipeline built from mixed explicit and
+///     defaulted slots reads the same as the single-options one, and ownership is right — the caller's
+///     options survive <c>InitModels</c>, and the defaults we build for null slots are not leaked into
+///     the caller's hands.
 /// </remarks>
 public class SessionOptionsTest
 {
@@ -33,11 +33,11 @@ public class SessionOptionsTest
         using var ocr = new RapidOcr();
         ocr.InitModels(RapidOcrModelSet.PPOCRv5Latin, new RapidOcrSessionOptions { Cls = cls, Rec = rec });
 
-        using SKBitmap originSrc = SKBitmap.Decode(Path.Combine("images", "en_rec.jpg"));
+        using var originSrc = SKBitmap.Decode(Path.Combine("images", "en_rec.jpg"));
 
         var options = RapidOcrOptions.Default with { DoAngle = true };
-        OcrResult expected = Reference.Value.Detect(originSrc, options);
-        OcrResult actual = ocr.Detect(originSrc, options);
+        var expected = Reference.Value.Detect(originSrc, options);
+        var actual = ocr.Detect(originSrc, options);
 
         Assert.NotEmpty(expected.TextBlocks);
         Assert.Equal(expected.StrRes, actual.StrRes);
@@ -67,10 +67,10 @@ public class SessionOptionsTest
         using var ocr = new RapidOcr();
         ocr.InitModels(new RapidOcrSessionOptions { NumThread = 1 });
 
-        using SKBitmap originSrc = SKBitmap.Decode(Path.Combine("images", "en_rec.jpg"));
+        using var originSrc = SKBitmap.Decode(Path.Combine("images", "en_rec.jpg"));
 
-        OcrResult expected = Reference.Value.Detect(originSrc, RapidOcrOptions.Default);
-        OcrResult actual = ocr.Detect(originSrc, RapidOcrOptions.Default);
+        var expected = Reference.Value.Detect(originSrc, RapidOcrOptions.Default);
+        var actual = ocr.Detect(originSrc, RapidOcrOptions.Default);
 
         Assert.Equal(expected.StrRes, actual.StrRes);
     }

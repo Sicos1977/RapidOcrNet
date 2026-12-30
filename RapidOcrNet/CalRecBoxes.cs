@@ -1,134 +1,83 @@
-﻿// Apache-2.0 license
-// Adapted from RapidAI / RapidOCR (python/rapidocr/cal_rec_boxes/main.py and ch_ppocr_rec/utils.py)
-// https://github.com/RapidAI/RapidOCR
-
-using SkiaSharp;
+﻿using SkiaSharp;
 
 namespace RapidOcrNet;
-
-internal enum WordType : byte
-{
-    Cn,
-    EnNum
-}
-
-internal sealed class WordInfo
-{
-    public List<List<string>> Words { get; } = new();
-
-    public List<List<int>> WordCols { get; } = new();
-
-    public List<WordType> WordTypes { get; } = new();
-
-    public List<float> Confs { get; } = new();
-
-    /// <summary>
-    /// Effective total column count (CTC time dimension), used for column→pixel mapping.
-    /// </summary>
-    public float LineTxtLen { get; internal set; }
-}
 
 internal static class CalRecBoxes
 {
     /// <summary>
-    /// Build per-word (or per-char) polygons for a single recognized text line and map them
-    /// back to the original padded source-image coordinates.
+    ///     Build per-word (or per-char) polygons for a single recognized text line and map them
+    ///     back to the original padded source-image coordinates.
     /// </summary>
     /// <param name="line">Recognizer output for this crop, with CharCols populated.</param>
-    /// <param name="crop">Geometry bookkeeping from <see cref="OcrUtils.GetRotateCropImage(SKBitmap, SKPointI[], out CropContext)"/>.</param>
+    /// <param name="crop">
+    ///     Geometry bookkeeping from
+    ///     <see cref="OcrUtils.GetRotateCropImage(SKBitmap, SKPointI[], out CropContext)" />.
+    /// </param>
     /// <param name="cls180">Whether the angle classifier applied a 180° flip after the crop step.</param>
     /// <param name="returnSingleCharBox">If true, emit per-char polygons even for Latin/numeric lines.</param>
     public static WordBox[]? Build(TextLine line, in CropContext crop, bool cls180, bool returnSingleCharBox)
     {
         if (line.Chars is null || line.CharCols is null || line.CharScores is null
             || line.Chars.Length == 0 || line.ColCount <= 0)
-        {
             return null;
-        }
 
-        string lineText = string.Concat(line.Chars);
-        if (lineText.Length == 0)
-        {
-            return null;
-        }
+        var lineText = string.Concat(line.Chars);
+        if (lineText.Length == 0) return null;
 
-        WordInfo info = BuildWordInfo(line);
-        if (info.Words.Count == 0)
-        {
-            return null;
-        }
+        var info = BuildWordInfo(line);
+        if (info.Words.Count == 0) return null;
 
         // Recognized image dimensions (the image the recognizer actually saw, i.e. possibly
         // 90°-rotated partImg, possibly 180°-flipped by classifier).
-        int recImgWidth = crop.Rotated90 ? crop.PartImgHeight : crop.PartImgWidth;
-        int recImgHeight = crop.Rotated90 ? crop.PartImgWidth : crop.PartImgHeight;
+        var recImgWidth = crop.Rotated90 ? crop.PartImgHeight : crop.PartImgWidth;
+        var recImgHeight = crop.Rotated90 ? crop.PartImgWidth : crop.PartImgHeight;
 
-        float avgColWidth = recImgWidth / info.LineTxtLen;
+        var avgColWidth = recImgWidth / info.LineTxtLen;
 
-        bool isAllEnNum = info.WordTypes.All(t => t == WordType.EnNum);
-        bool perWord = isAllEnNum && !returnSingleCharBox;
+        var isAllEnNum = info.WordTypes.All(t => t == WordType.EnNum);
+        var perWord = isAllEnNum && !returnSingleCharBox;
 
         // Compute avg char width (for char-cell horizontal extent).
         var charWidths = new List<float>();
         foreach (var wordCols in info.WordCols)
         {
-            if (wordCols.Count <= 1)
-            {
-                continue;
-            }
-            
-            float total = (wordCols[wordCols.Count - 1] - wordCols[0]) * avgColWidth;
+            if (wordCols.Count <= 1) continue;
+
+            var total = (wordCols[wordCols.Count - 1] - wordCols[0]) * avgColWidth;
             charWidths.Add(total / (wordCols.Count - 1));
         }
 
-        float avgCharWidth = charWidths.Count > 0
+        var avgCharWidth = charWidths.Count > 0
             ? charWidths.Average()
-            : (lineText.Length > 0 ? (float)recImgWidth / lineText.Length : avgColWidth);
+            : lineText.Length > 0 ? (float)recImgWidth / lineText.Length : avgColWidth;
 
         // Build cells in recognized-image coords.
         // Each cell is a rect [x0,0,x1,recImgHeight] expanded to 4 corners (TL, TR, BR, BL).
         var cellsWithText = new List<(string text, float score, SKPoint[] cell)>();
-        int charIdx = 0;
-        for (int wIdx = 0; wIdx < info.Words.Count; wIdx++)
+        var charIdx = 0;
+        for (var wIdx = 0; wIdx < info.Words.Count; wIdx++)
         {
-            List<string> word = info.Words[wIdx];
-            List<int> wordCols = info.WordCols[wIdx];
+            var word = info.Words[wIdx];
+            var wordCols = info.WordCols[wIdx];
 
             if (perWord)
             {
                 var perCharCells = BuildCellsForWord(wordCols, avgCharWidth, avgColWidth, recImgWidth, recImgHeight);
-                if (perCharCells.Count == 0)
-                {
-                    continue;
-                }
+                if (perCharCells.Count == 0) continue;
 
                 // Word-level bounding box of all per-char cells.
                 float xmin = float.MaxValue, ymin = float.MaxValue;
                 float xmax = float.MinValue, ymax = float.MinValue;
                 foreach (var cell in perCharCells)
+                foreach (var p in cell)
                 {
-                    foreach (var p in cell)
-                    {
-                        if (p.X < xmin)
-                        {
-                            xmin = p.X;
-                        }
+                    if (p.X < xmin) xmin = p.X;
 
-                        if (p.Y < ymin)
-                        {
-                            ymin = p.Y;
-                        }
+                    if (p.Y < ymin) ymin = p.Y;
 
-                        if (p.X > xmax)
-                        {
-                            xmax = p.X;
-                        }
+                    if (p.X > xmax) xmax = p.X;
 
-                        if (p.Y > ymax)
-                        {
-                            ymax = p.Y;
-                        }
-                    }
+                    if (p.Y > ymax) ymax = p.Y;
                 }
 
                 var wordCell = new SKPoint[]
@@ -136,26 +85,20 @@ internal static class CalRecBoxes
                     new(xmin, ymin), new(xmax, ymin), new(xmax, ymax), new(xmin, ymax)
                 };
 
-                string wordText = string.Concat(word);
-                float wordScore = AverageRange(line.CharScores!, charIdx, word.Count);
+                var wordText = string.Concat(word);
+                var wordScore = AverageRange(line.CharScores!, charIdx, word.Count);
                 cellsWithText.Add((wordText, wordScore, wordCell));
             }
             else
             {
                 var perCharCells = BuildCellsForWord(wordCols, avgCharWidth, avgColWidth, recImgWidth, recImgHeight);
-                for (int c = 0; c < perCharCells.Count && c < word.Count; c++)
-                {
-                    cellsWithText.Add((word[c], line.CharScores![charIdx + c], perCharCells[c]));
-                }
+                for (var c = 0; c < perCharCells.Count && c < word.Count; c++) cellsWithText.Add((word[c], line.CharScores![charIdx + c], perCharCells[c]));
             }
 
             charIdx += word.Count;
         }
 
-        if (cellsWithText.Count == 0)
-        {
-            return null;
-        }
+        if (cellsWithText.Count == 0) return null;
 
         // Halve horizontal overlap between neighboring cells (after sorting left-to-right).
         cellsWithText.Sort((a, b) => a.cell[0].X.CompareTo(b.cell[0].X));
@@ -163,9 +106,9 @@ internal static class CalRecBoxes
 
         // Map each cell back to original padded-source coords.
         var result = new WordBox[cellsWithText.Count];
-        for (int i = 0; i < cellsWithText.Count; i++)
+        for (var i = 0; i < cellsWithText.Count; i++)
         {
-            SKPoint[] mapped = ReverseMap(cellsWithText[i].cell, in crop, cls180, recImgWidth, recImgHeight);
+            var mapped = ReverseMap(cellsWithText[i].cell, in crop, cls180, recImgWidth, recImgHeight);
             mapped = OrderPoints(mapped);
             result[i] = new WordBox
             {
@@ -182,15 +125,12 @@ internal static class CalRecBoxes
         int recImgWidth, int recImgHeight)
     {
         var cells = new List<SKPoint[]>(wordCols.Count);
-        foreach (int colIdx in wordCols)
+        foreach (var colIdx in wordCols)
         {
-            float centerX = (colIdx + 0.5f) * avgColWidth;
-            float x0 = MathF.Max(centerX - avgCharWidth / 2f, 0f);
-            float x1 = MathF.Min(centerX + avgCharWidth / 2f, recImgWidth);
-            if (x1 <= x0)
-            {
-                x1 = MathF.Min(x0 + 1, recImgWidth);
-            }
+            var centerX = (colIdx + 0.5f) * avgColWidth;
+            var x0 = MathF.Max(centerX - avgCharWidth / 2f, 0f);
+            var x1 = MathF.Min(centerX + avgCharWidth / 2f, recImgWidth);
+            if (x1 <= x0) x1 = MathF.Min(x0 + 1, recImgWidth);
 
             cells.Add([new SKPoint(x0, 0), new SKPoint(x1, 0), new SKPoint(x1, recImgHeight), new SKPoint(x0, recImgHeight)]);
         }
@@ -201,14 +141,14 @@ internal static class CalRecBoxes
 
     private static void AdjustBoxOverlap(List<(string text, float score, SKPoint[] cell)> cells)
     {
-        for (int i = 0; i < cells.Count - 1; i++)
+        for (var i = 0; i < cells.Count - 1; i++)
         {
             var cur = cells[i].cell;
             var nxt = cells[i + 1].cell;
             if (cur[1].X > nxt[0].X)
             {
-                float distance = MathF.Abs(cur[1].X - nxt[0].X);
-                float half = distance / 2f;
+                var distance = MathF.Abs(cur[1].X - nxt[0].X);
+                var half = distance / 2f;
                 cur[1].X -= half;
                 cur[2].X -= half;
                 nxt[0].X += distance - half;
@@ -221,10 +161,10 @@ internal static class CalRecBoxes
         int recImgHeight)
     {
         var mapped = new SKPoint[cell.Length];
-        for (int i = 0; i < cell.Length; i++)
+        for (var i = 0; i < cell.Length; i++)
         {
-            float rx = cell[i].X;
-            float ry = cell[i].Y;
+            var rx = cell[i].X;
+            var ry = cell[i].Y;
 
             // 1. Undo 180° classifier flip.
             if (cls180)
@@ -255,7 +195,7 @@ internal static class CalRecBoxes
             float cx, cy;
             if (crop.HasPerspective)
             {
-                if (crop.PerspectiveMatrix.TryInvert(out SKMatrix inv))
+                if (crop.PerspectiveMatrix.TryInvert(out var inv))
                 {
                     var q = inv.MapPoint(new SKPoint(px, py));
                     cx = q.X;
@@ -283,34 +223,28 @@ internal static class CalRecBoxes
     private static SKPointI[] ToPointI(SKPoint[] points)
     {
         var result = new SKPointI[points.Length];
-        for (int i = 0; i < points.Length; i++)
-        {
-            result[i] = new SKPointI((int)MathF.Round(points[i].X), (int)MathF.Round(points[i].Y));
-        }
+        for (var i = 0; i < points.Length; i++) result[i] = new SKPointI((int)MathF.Round(points[i].X), (int)MathF.Round(points[i].Y));
 
         return result;
     }
 
     /// <summary>
-    /// Sort the four corners of a (possibly rotated) quad in TL, TR, BR, BL order.
-    /// Matches Python's CalRecBoxes.order_points behavior for typical (non-degenerate) cases.
+    ///     Sort the four corners of a (possibly rotated) quad in TL, TR, BR, BL order.
+    ///     Matches Python's CalRecBoxes.order_points behavior for typical (non-degenerate) cases.
     /// </summary>
     private static SKPoint[] OrderPoints(SKPoint[] pts)
     {
-        if (pts.Length != 4)
-        {
-            return pts;
-        }
+        if (pts.Length != 4) return pts;
 
         // Standard order-points heuristic: TL/BR by sum, TR/BL by diff.
         int tl = 0, tr = 0, br = 0, bl = 0;
         float minSum = float.MaxValue, maxSum = float.MinValue;
         float minDiff = float.MaxValue, maxDiff = float.MinValue;
 
-        for (int i = 0; i < 4; i++)
+        for (var i = 0; i < 4; i++)
         {
-            float s = pts[i].X + pts[i].Y;
-            float d = pts[i].Y - pts[i].X;
+            var s = pts[i].X + pts[i].Y;
+            var d = pts[i].Y - pts[i].X;
             if (s < minSum)
             {
                 minSum = s;
@@ -341,16 +275,10 @@ internal static class CalRecBoxes
 
     private static float AverageRange(float[] values, int offset, int count)
     {
-        if (count <= 0)
-        {
-            return 0f;
-        }
+        if (count <= 0) return 0f;
 
         float sum = 0;
-        for (int i = 0; i < count; i++)
-        {
-            sum += values[offset + i];
-        }
+        for (var i = 0; i < count; i++) sum += values[offset + i];
 
         return sum / count;
     }
@@ -364,23 +292,23 @@ internal static class CalRecBoxes
             LineTxtLen = line.LineTxtLen > 0 ? line.LineTxtLen : line.ColCount
         };
 
-        string[] chars = line.Chars!;
-        int[] cols = line.CharCols!;
-        int n = chars.Length;
+        var chars = line.Chars!;
+        var cols = line.CharCols!;
+        var n = chars.Length;
         if (n == 0) return info;
 
         // Per Python: colWidth[i] = cols[i] - cols[i-1], with a special first value.
-        string firstChar = chars[0];
-        int firstColWidthCap = HasChineseChar(firstChar) ? 3 : 2;
-        int firstColWidth = Math.Min(firstColWidthCap, cols[0]);
+        var firstChar = chars[0];
+        var firstColWidthCap = HasChineseChar(firstChar) ? 3 : 2;
+        var firstColWidth = Math.Min(firstColWidthCap, cols[0]);
 
         var currentWord = new List<string>();
         var currentCols = new List<int>();
         WordType? state = null;
 
-        for (int i = 0; i < n; i++)
+        for (var i = 0; i < n; i++)
         {
-            string ch = chars[i];
+            var ch = chars[i];
 
             if (string.IsNullOrEmpty(ch) || (ch.Length == 1 && char.IsWhiteSpace(ch[0])))
             {
@@ -389,16 +317,16 @@ internal static class CalRecBoxes
                     info.Words.Add(currentWord);
                     info.WordCols.Add(currentCols);
                     info.WordTypes.Add(state ?? WordType.EnNum);
-                    currentWord = new List<string>();
-                    currentCols = new List<int>();
+                    currentWord = [];
+                    currentCols = [];
                 }
                 continue;
             }
 
-            WordType cState = HasChineseChar(ch) ? WordType.Cn : WordType.EnNum;
+            var cState = HasChineseChar(ch) ? WordType.Cn : WordType.EnNum;
             state ??= cState;
 
-            int colWidth = i == 0 ? firstColWidth : (cols[i] - cols[i - 1]);
+            var colWidth = i == 0 ? firstColWidth : cols[i] - cols[i - 1];
             if (state != cState || colWidth > 5)
             {
                 if (currentWord.Count > 0)
@@ -406,8 +334,8 @@ internal static class CalRecBoxes
                     info.Words.Add(currentWord);
                     info.WordCols.Add(currentCols);
                     info.WordTypes.Add(state.Value);
-                    currentWord = new List<string>();
-                    currentCols = new List<int>();
+                    currentWord = [];
+                    currentCols = [];
                 }
                 state = cState;
             }
@@ -429,13 +357,10 @@ internal static class CalRecBoxes
 
     private static bool HasChineseChar(string s)
     {
-        for (int i = 0; i < s.Length; i++)
-        {
+        for (var i = 0; i < s.Length; i++)
             if (IsChineseChar(s[i]))
-            {
                 return true;
-            }
-        }
+
         return false;
     }
 

@@ -11,8 +11,8 @@ internal static class Helper
         {
             var points = block.BoxPoints;
             using (var canvas = new SKCanvas(image))
-            using (var redPaint = new SKPaint() { Color = SKColors.Red })
-            using (var greenPaint = new SKPaint() { Color = SKColors.LimeGreen })
+            using (var redPaint = new SKPaint { Color = SKColors.Red })
+            using (var greenPaint = new SKPaint { Color = SKColors.LimeGreen })
             {
                 canvas.DrawLine(points[0], points[1], redPaint);
                 canvas.DrawLine(points[1], points[2], redPaint);
@@ -20,7 +20,6 @@ internal static class Helper
                 canvas.DrawLine(points[3], points[0], redPaint);
 
                 if (block.WordResults is not null)
-                {
                     foreach (var word in block.WordResults)
                     {
                         Console.WriteLine($"   {word}");
@@ -30,7 +29,6 @@ internal static class Helper
                         canvas.DrawLine(wp[2], wp[3], greenPaint);
                         canvas.DrawLine(wp[3], wp[0], greenPaint);
                     }
-                }
             }
         }
 

@@ -1,8 +1,4 @@
-﻿// Apache-2.0 license
-// Adapted from RapidAI / RapidOCR
-// https://github.com/RapidAI/RapidOCR/blob/92aec2c1234597fa9c3c270efd2600c83feecd8d/dotnet/RapidOcrOnnxCs/OcrLib/AngleNet.cs
-
-using Microsoft.ML.OnnxRuntime;
+﻿using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using SkiaSharp;
 
@@ -30,28 +26,19 @@ public sealed class TextClassifier : IDisposable
 
     public void InitModel(string path, SessionOptions op)
     {
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException($"Classifier model file does not exist: '{path}'.");
-        }
+        if (!File.Exists(path)) throw new FileNotFoundException($"Classifier model file does not exist: '{path}'.");
 
         _angleNet = new InferenceSession(path, op);
         _inputName = _angleNet.InputMetadata.Keys.First();
 
         // NCHW input: dims[2] is height, dims[3] is width. A dimension of -1 means
         // dynamic, in which case we keep the legacy 48x192 default.
-        int[] dims = _angleNet.InputMetadata[_inputName].Dimensions;
+        var dims = _angleNet.InputMetadata[_inputName].Dimensions;
         if (dims is { Length: 4 })
         {
-            if (dims[2] > 0)
-            {
-                _angleDstHeight = dims[2];
-            }
+            if (dims[2] > 0) _angleDstHeight = dims[2];
 
-            if (dims[3] > 0)
-            {
-                _angleDstWidth = dims[3];
-            }
+            if (dims[3] > 0) _angleDstWidth = dims[3];
         }
     }
 
@@ -62,9 +49,9 @@ public sealed class TextClassifier : IDisposable
     }
 
     /// <param name="cancellationToken">
-    /// Observed between crops and, via <see cref="RunOptions.Terminate"/>, within each crop's own
-    /// inference. Only meaningful when <paramref name="doAngle"/> is set; the no-angle path does
-    /// no work to interrupt.
+    ///     Observed between crops and, via <see cref="RunOptions.Terminate" />, within each crop's own
+    ///     inference. Only meaningful when <paramref name="doAngle" /> is set; the no-angle path does
+    ///     no work to interrupt.
     /// </param>
     public Angle[] GetAngles(SKBitmap[] partImgs, bool doAngle, bool mostAngle,
         bool preserveAspectRatio = false, CancellationToken cancellationToken = default)
@@ -72,7 +59,7 @@ public sealed class TextClassifier : IDisposable
         var angles = new Angle[partImgs.Length];
         if (doAngle)
         {
-            for (int i = 0; i < partImgs.Length; i++)
+            for (var i = 0; i < partImgs.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 angles[i] = GetAngle(partImgs[i], preserveAspectRatio, cancellationToken);
@@ -81,31 +68,23 @@ public sealed class TextClassifier : IDisposable
             // Most Possible AngleIndex
             if (mostAngle)
             {
-                int sum = 0;
-                foreach (var a in angles)
-                {
-                    sum += a.Index;
-                }
+                var sum = 0;
+                foreach (var a in angles) sum += a.Index;
                 double halfPercent = angles.Length / 2.0f;
 
-                int mostAngleIndex = sum < halfPercent ? 0 : 1; // All angles set to 0 or 1
+                var mostAngleIndex = sum < halfPercent ? 0 : 1; // All angles set to 0 or 1
                 System.Diagnostics.Debug.WriteLine($"Set All Angle to mostAngleIndex({mostAngleIndex})");
-                foreach (var angle in angles)
-                {
-                    angle.Index = mostAngleIndex;
-                }
+                foreach (var angle in angles) angle.Index = mostAngleIndex;
             }
         }
         else
         {
-            for (int i = 0; i < partImgs.Length; i++)
-            {
+            for (var i = 0; i < partImgs.Length; i++)
                 angles[i] = new Angle
                 {
                     Index = -1,
                     Score = 0F
                 };
-            }
         }
 
         return angles;
@@ -114,10 +93,10 @@ public sealed class TextClassifier : IDisposable
     public Angle GetAngle(SKBitmap src) => GetAngle(src, preserveAspectRatio: false);
 
     /// <param name="cancellationToken">
-    /// Observed before the run and, through <see cref="RunOptions.Terminate"/>, during it.
+    ///     Observed before the run and, through <see cref="RunOptions.Terminate" />, during it.
     /// </param>
     /// <exception cref="OperationCanceledException">
-    /// <paramref name="cancellationToken"/> was cancelled before or during the inference.
+    ///     <paramref name="cancellationToken" /> was cancelled before or during the inference.
     /// </exception>
     public Angle GetAngle(SKBitmap src, bool preserveAspectRatio, CancellationToken cancellationToken = default)
     {
@@ -134,8 +113,8 @@ public sealed class TextClassifier : IDisposable
             // In raw pixel space, "normalized 0" corresponds to midgray (127.5). So we
             // clear the canvas to midgray BEFORE drawing the resized strip, then run
             // the standard (pixel - 127.5) / 127.5 normalization on the whole image.
-            float ratio = src.Width / (float)src.Height;
-            int resizedW = Math.Min(_angleDstWidth, (int)Math.Ceiling(_angleDstHeight * ratio));
+            var ratio = src.Width / (float)src.Height;
+            var resizedW = Math.Min(_angleDstWidth, (int)Math.Ceiling(_angleDstHeight * ratio));
             resizedW = Math.Max(resizedW, 1);
 
             var angleInfo = new SKImageInfo(_angleDstWidth, _angleDstHeight, SKColorType.Bgra8888, SKAlphaType.Opaque);
@@ -172,13 +151,9 @@ public sealed class TextClassifier : IDisposable
 
             ReadOnlySpan<float> outputData;
             if (outputTensor.AsTensor<float>() is DenseTensor<float> dt)
-            {
                 outputData = dt.Buffer.Span;
-            }
             else
-            {
-                outputData = outputTensor.AsEnumerable<float>().ToArray();
-            }
+                outputData = [.. outputTensor.AsEnumerable<float>()];
 
             var angle = ScoreToAngle(outputData, AngleCols);
             angle.Time = (float)sw.ElapsedMilliseconds;
@@ -190,17 +165,17 @@ public sealed class TextClassifier : IDisposable
             //throw;
         }
 
-        return new Angle() { Time = (float)sw.ElapsedMilliseconds };
+        return new Angle { Time = (float)sw.ElapsedMilliseconds };
     }
 
     private static Angle ScoreToAngle(ReadOnlySpan<float> srcData, int angleColumns)
     {
-        int angleIndex = 0;
-        float maxValue = srcData[0];
+        var angleIndex = 0;
+        var maxValue = srcData[0];
 
-        for (int i = 1; i < angleColumns; ++i)
+        for (var i = 1; i < angleColumns; ++i)
         {
-            float current = srcData[i];
+            var current = srcData[i];
             if (current > maxValue)
             {
                 angleIndex = i;

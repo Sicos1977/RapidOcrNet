@@ -31,7 +31,7 @@ public class ModelInitBenchmarks
 
         // Pay the plugin registration and adapter discovery once, in setup, so it is not
         // attributed to the first measured iteration.
-        if (!ExecutionProviders.IsWebGpuAvailable(out string? error))
+        if (!ExecutionProviders.IsWebGpuAvailable(out var error))
         {
             throw new InvalidOperationException($"WebGPU execution provider unavailable: {error}");
         }
@@ -45,7 +45,7 @@ public class ModelInitBenchmarks
 
     private static int InitModels(ExecutionProviderKind kind)
     {
-        using SessionOptions sessionOptions = ExecutionProviders.Create(kind);
+        using var sessionOptions = ExecutionProviders.Create(kind);
         using var ocr = new RapidOcr();
         ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions);
         return ocr.GetHashCode();

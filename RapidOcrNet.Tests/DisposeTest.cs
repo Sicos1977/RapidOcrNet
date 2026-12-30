@@ -1,11 +1,10 @@
 namespace RapidOcrNet.Tests;
 
 /// <summary>
-/// Disposing an instance whose models were never loaded. Loading is separate from construction,
-/// so this is reachable whenever a load fails — and a <c>using</c> that throws on the way out
-/// replaces the real error (a missing model file) with a NullReferenceException.
-///
-/// <para>None of these need a model on disk, so they run everywhere.</para>
+///     Disposing an instance whose models were never loaded. Loading is separate from construction,
+///     so this is reachable whenever a load fails — and a <c>using</c> that throws on the way out
+///     replaces the real error (a missing model file) with a NullReferenceException.
+///     <para>None of these need a model on disk, so they run everywhere.</para>
 /// </summary>
 public class DisposeTest
 {

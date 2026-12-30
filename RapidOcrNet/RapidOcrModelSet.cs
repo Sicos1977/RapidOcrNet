@@ -1,20 +1,16 @@
-// Apache-2.0 license
-
-using System.IO;
-
 namespace RapidOcrNet;
 
 /// <summary>
-/// Describes a complete set of OCR models (detector, classifier, recognizer and the
-/// recognizer's character dictionary) plus the detector's pixel-space normalization.
-/// Use the static presets to pick between the bundled PP-OCRv5 latin models and the
-/// PP-OCRv6 models, or build a custom set pointing at your own files.
+///     Describes a complete set of OCR models (detector, classifier, recognizer and the
+///     recognizer's character dictionary) plus the detector's pixel-space normalization.
+///     Use the static presets to pick between the bundled PP-OCRv5 latin models and the
+///     PP-OCRv6 models, or build a custom set pointing at your own files.
 /// </summary>
 /// <remarks>
-/// Preset paths are resolved relative to the working/output directory under
-/// <c>models/&lt;version&gt;/</c>, matching how <see cref="RapidOcr"/> resolves its
-/// default model constants. The PP-OCRv6 presets reuse the PP-OCRv5 classifier model,
-/// because PP-OCRv6 ships no classifier of its own.
+///     Preset paths are resolved relative to the working/output directory under
+///     <c>models/&lt;version&gt;/</c>, matching how <see cref="RapidOcr" /> resolves its
+///     default model constants. The PP-OCRv6 presets reuse the PP-OCRv5 classifier model,
+///     because PP-OCRv6 ships no classifier of its own.
 /// </remarks>
 public sealed record RapidOcrModelSet
 {
@@ -31,14 +27,14 @@ public sealed record RapidOcrModelSet
     public required string KeysPath { get; init; }
 
     /// <summary>
-    /// Detector normalization mean, in pixel space (e.g. 0.5 maps to 127.5).
-    /// PP-OCRv5 uses ImageNet means; PP-OCRv6 uses 127.5.
+    ///     Detector normalization mean, in pixel space (e.g. 0.5 maps to 127.5).
+    ///     PP-OCRv5 uses ImageNet means; PP-OCRv6 uses 127.5.
     /// </summary>
     public required float[] DetMean { get; init; }
 
     /// <summary>
-    /// Detector normalization std, in pixel space (NOT pre-inverted). PP-OCRv5 uses
-    /// ImageNet stds; PP-OCRv6 uses 127.5.
+    ///     Detector normalization std, in pixel space (NOT pre-inverted). PP-OCRv5 uses
+    ///     ImageNet stds; PP-OCRv6 uses 127.5.
     /// </summary>
     public required float[] DetStd { get; init; }
 

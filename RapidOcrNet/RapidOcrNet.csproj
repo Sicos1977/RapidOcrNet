@@ -95,7 +95,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <Folder Include="models\NewFolder\" />
+	  <Compile Remove="models\NewFolder\**" />
+	  <EmbeddedResource Remove="models\NewFolder\**" />
+	  <None Remove="models\NewFolder\**" />
 	</ItemGroup>
 
 </Project>

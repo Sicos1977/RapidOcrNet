@@ -23,38 +23,38 @@ static int Verify()
     Console.WriteLine($"Repository root : {BenchmarkAssets.RepoRoot}");
     Console.WriteLine("Model set       : PP-OCRv6 small");
 
-    if (!ExecutionProviders.IsWebGpuAvailable(out string? error))
+    if (!ExecutionProviders.IsWebGpuAvailable(out var error))
     {
         Console.Error.WriteLine($"WebGPU EP unavailable: {error}");
         Console.Error.WriteLine("The CPU arm can still be measured (--filter \"*.Cpu*\"), but the comparison cannot.");
         return 1;
     }
 
-    string selected = ExecutionProviders.DescribeWebGpuDevice();
+    var selected = ExecutionProviders.DescribeWebGpuDevice();
     Console.WriteLine("WebGPU adapters : (* = in use)");
-    foreach (OrtEpDevice candidate in ExecutionProviders.WebGpuDevices())
+    foreach (var candidate in ExecutionProviders.WebGpuDevices())
     {
-        string description = ExecutionProviders.Describe(candidate);
+        var description = ExecutionProviders.Describe(candidate);
         Console.WriteLine($"  {(description == selected ? '*' : ' ')} {description}");
     }
 
     Console.WriteLine($"  select with {ExecutionProviders.AdapterEnvironmentVariable}=<substring>");
     Console.WriteLine();
 
-    using RapidOcr cpu = CreateOcr(ExecutionProviderKind.Cpu);
-    using RapidOcr webGpu = CreateOcr(ExecutionProviderKind.WebGpu);
+    using var cpu = CreateOcr(ExecutionProviderKind.Cpu);
+    using var webGpu = CreateOcr(ExecutionProviderKind.WebGpu);
 
     // The per-model layout from issue #51: accelerator on the two big graphs, CPU for the
     // classifier. Checked here too, since mixing providers is a new way to get different text.
-    using RapidOcr mixed = CreateMixedOcr(new ProviderLayout(
+    using var mixed = CreateMixedOcr(new ProviderLayout(
         ExecutionProviderKind.WebGpu, ExecutionProviderKind.Cpu, ExecutionProviderKind.WebGpu));
 
     var options = RapidOcrOptions.PPOCRv6;
-    int mismatches = 0;
+    var mismatches = 0;
 
-    foreach (string image in BenchmarkAssets.Images.Keys)
+    foreach (var image in BenchmarkAssets.Images.Keys)
     {
-        using SKBitmap bitmap = BenchmarkAssets.LoadImage(image);
+        using var bitmap = BenchmarkAssets.LoadImage(image);
 
         // One untimed pass each: the first inference on a session pays lazy allocation and,
         // on WebGPU, shader compilation. The reported numbers come from the second pass.
@@ -62,17 +62,17 @@ static int Verify()
         _ = webGpu.Detect(bitmap, options);
         _ = mixed.Detect(bitmap, options);
 
-        OcrResult cpuResult = cpu.Detect(bitmap, options);
-        OcrResult webGpuResult = webGpu.Detect(bitmap, options);
-        OcrResult mixedResult = mixed.Detect(bitmap, options);
+        var cpuResult = cpu.Detect(bitmap, options);
+        var webGpuResult = webGpu.Detect(bitmap, options);
+        var mixedResult = mixed.Detect(bitmap, options);
 
         Console.WriteLine($"{image}  ({bitmap.Width}x{bitmap.Height})");
         Report("  CPU   ", cpuResult);
         Report("  WebGPU", webGpuResult);
         Report("  Mixed ", mixedResult);
 
-        bool same = string.Equals(cpuResult.StrRes, webGpuResult.StrRes, StringComparison.Ordinal)
-                    && string.Equals(cpuResult.StrRes, mixedResult.StrRes, StringComparison.Ordinal);
+        var same = string.Equals(cpuResult.StrRes, webGpuResult.StrRes, StringComparison.Ordinal)
+                   && string.Equals(cpuResult.StrRes, mixedResult.StrRes, StringComparison.Ordinal);
         Console.WriteLine($"  text  : {(same ? "identical" : "DIFFERENT - a speed-up here would not be free")}");
         Console.WriteLine();
 
@@ -93,9 +93,9 @@ static int Verify()
 
 static void Report(string label, OcrResult result)
 {
-    float crnn = 0f;
-    float angle = 0f;
-    foreach (TextBlock block in result.TextBlocks)
+    var crnn = 0f;
+    var angle = 0f;
+    foreach (var block in result.TextBlocks)
     {
         crnn += block.CrnnTime;
         angle += block.AngleTime;
@@ -108,7 +108,7 @@ static void Report(string label, OcrResult result)
 static RapidOcr CreateOcr(ExecutionProviderKind kind)
 {
     var ocr = new RapidOcr();
-    using SessionOptions sessionOptions = ExecutionProviders.Create(kind);
+    using var sessionOptions = ExecutionProviders.Create(kind);
     ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions);
     return ocr;
 }
@@ -116,7 +116,7 @@ static RapidOcr CreateOcr(ExecutionProviderKind kind)
 static RapidOcr CreateMixedOcr(ProviderLayout layout)
 {
     var ocr = new RapidOcr();
-    using PerModelSessionOptions sessionOptions = ExecutionProviders.CreatePerModel(layout);
+    using var sessionOptions = ExecutionProviders.CreatePerModel(layout);
     ocr.InitModels(BenchmarkAssets.PPOCRv6Small, sessionOptions.Options);
     return ocr;
 }

@@ -68,7 +68,7 @@ internal static class BenchmarkAssets
     /// <summary>Decodes one of the <see cref="Images"/> entries by key.</summary>
     public static SKBitmap LoadImage(string key)
     {
-        string path = Images[key];
+        var path = Images[key];
         return SKBitmap.Decode(path)
                ?? throw new InvalidOperationException($"Could not decode image '{path}'.");
     }
@@ -80,7 +80,7 @@ internal static class BenchmarkAssets
     public static void EnsureAvailable()
     {
         var models = PPOCRv6Small;
-        foreach (string path in new[] { models.DetModelPath, models.ClsModelPath, models.RecModelPath, models.KeysPath })
+        foreach (var path in new[] { models.DetModelPath, models.ClsModelPath, models.RecModelPath, models.KeysPath })
         {
             if (!File.Exists(path))
             {
@@ -90,7 +90,7 @@ internal static class BenchmarkAssets
             }
         }
 
-        foreach (string path in Images.Values)
+        foreach (var path in Images.Values)
         {
             if (!File.Exists(path))
             {
@@ -103,7 +103,7 @@ internal static class BenchmarkAssets
     {
         // AppContext.BaseDirectory points at whichever bin folder is executing - this
         // project's, or the nested one BenchmarkDotNet generates. Both sit under the repo.
-        foreach (string start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
+        foreach (var start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
         {
             for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
             {

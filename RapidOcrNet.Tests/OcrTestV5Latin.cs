@@ -4,16 +4,14 @@ namespace RapidOcrNet.Tests;
 
 public class OcrTestV5Latin
 {
-    public static IEnumerable<object[]> ImagesWords => new[]
-    {
-            new object[]
-            {
-                "empty_black.jpg",
+    public static IEnumerable<object[]> ImagesWords =>
+    [
+        [
+            "empty_black.jpg",
                 Array.Empty<string>()
-            },
-            new object[]
-            {
-                // Status: Pass, expected text is 100% correct
+        ],
+        [
+            // Status: Pass, expected text is 100% correct
                 "en_rec.jpg",
                 new string[]
                 {
@@ -31,10 +29,9 @@ public class OcrTestV5Latin
                     "a",
                     "large-scale"
                 }
-            },
-            new object[]
-            {
-                // Status: Pass, expected text is 100% correct
+        ],
+        [
+            // Status: Pass, expected text is 100% correct
                 "latin.jpg",
                 new string[]
                 {
@@ -48,10 +45,9 @@ public class OcrTestV5Latin
                     "alphabetum",
                     "Latinum."
                 }
-            },
-            new object[]
-            {
-                // Status: Pass, expected text is 100% correct
+        ],
+        [
+            // Status: Pass, expected text is 100% correct
                 "rotated.PNG",
                 new string[]
                 {
@@ -61,10 +57,9 @@ public class OcrTestV5Latin
                     "angled",
                     "text"
                 }
-            },
-            new object[]
-            {
-                // Status: Pass, expected text is 100% correct
+        ],
+        [
+            // Status: Pass, expected text is 100% correct
                 "img_10.jpg",
                 new string[]
                 {
@@ -79,10 +74,9 @@ public class OcrTestV5Latin
                     "residential",
                     "areas."
                 }
-            },
-            new object[]
-            {
-                // Status: Pass, expected text is not 100% correct, it's missing "VEHICLES"
+        ],
+        [
+            // Status: Pass, expected text is not 100% correct, it's missing "VEHICLES"
                 "img_11.jpg",
                 new string[]
                 {
@@ -91,23 +85,22 @@ public class OcrTestV5Latin
                     "MAINTENANCE",
                     "VEHICLES"
                 }
-            },
-            new object[]
-            {
-                // Status: Pass, expected text is 100% correct
+        ],
+        [
+            // Status: Pass, expected text is 100% correct
                 "GHOSTSCRIPT-693073-1_2.png",
                 new string[]
                 {
                     "This",
                     "is",
                     "test",
-                    "sample",
+                    "sample"
                 }
-            }
-        };
+        ]
+    ];
 
-    public static IEnumerable<object[]> Images => new[]
-    {
+    public static IEnumerable<object[]> Images =>
+    [
         /*
         new object[]
         {
@@ -119,13 +112,11 @@ public class OcrTestV5Latin
             }
         },
         */
-        new object[]
-        {
+        [
             "empty_black.jpg",
             Array.Empty<string>()
-        },
-        new object[]
-        {
+        ],
+        [
             "254.jpg",
             new string[]
             {
@@ -159,11 +150,10 @@ public class OcrTestV5Latin
                 "$23.32", // OK
                 "CASH", // OK
                 "THANK YOU", // OK
-                "FOR YOUR BUSINESS", // OK
+                "FOR YOUR BUSINESS" // OK
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is not 100% correct (this is a complex scene)
             "img623.jpg",
             new string[]
@@ -175,9 +165,8 @@ public class OcrTestV5Latin
                 "FILINO DISHE", // // Incorrect: FILIPINO DISHES
                 "www.flavoursofiloilo.blogspot.com" // OK
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "en.jpg",
             new string[]
@@ -187,45 +176,40 @@ public class OcrTestV5Latin
                 "shot type annotation set that contains 46K shots from 7858 movies. The details",
                 "of this dataset are specified as follows."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "en_rec.jpg",
             new string[]
             {
                 "To facilitate the shot type analysis in videos, we collect MovieShots, a large-scale"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "latin.jpg",
             new string[]
             {
                 "Alphabetum in mundo hodie frequentissime adhibitum est alphabetum Latinum."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "1997.png",
             new string[]
             {
                 "1997"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "rotated.PNG",
             new string[]
             {
                 "This is some angled text"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct (order is not, but can ignore)
             "rotated2.PNG",
             new string[]
@@ -233,9 +217,8 @@ public class OcrTestV5Latin
                 "This is some further text continuing to write",
                 "Hello World!"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "img_10.jpg",
             new string[]
@@ -244,9 +227,8 @@ public class OcrTestV5Latin
                 "when you pass by",
                 "residential areas."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "img_12.jpg",
             new string[]
@@ -263,9 +245,8 @@ public class OcrTestV5Latin
                 "but have made specific input in this book, we",
                 "thank you for your continuous support."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is not 100% correct, it's missing "VEHICLES"
             "img_11.jpg",
             new string[]
@@ -274,9 +255,8 @@ public class OcrTestV5Latin
                 "MAINTENANCE",
                 "VEHICLES"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "img_195.jpg",
             new string[]
@@ -287,52 +267,46 @@ public class OcrTestV5Latin
                 "FIBRE HERE",
                 "Free Admission."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "bold-italic_1.png",
             new string[]
             {
                 "Lorem ipsum dolor sit amet, consectetur adipiscing elit."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "GHOSTSCRIPT-693073-1_2.png",
             new string[]
             {
                 "This is test sample"
             }
-        }
-    };
+        ]
+    ];
 
-    public static IEnumerable<object[]> TesseractImages => new[]
-    {
-        new object[]
-        {
+    public static IEnumerable<object[]> TesseractImages =>
+    [
+        [
             // Status: Pass, expected text is 100% correct
             "blank.png",
             new string[] { }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "empty.png",
             new string[] { }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is not 100% correct (upper / lower case mismatch)
             "Fonts.png",
             new string[]
             {
                 "Bold Italic Fixed Serif CaPitAl 123 x² y3" // not exact but good enough
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "phototest.png",
             new string[]
@@ -346,9 +320,8 @@ public class OcrTestV5Latin
                 "jumped over the lazy fox. The quick",
                 "brown dog jumped over the lazy fox."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "PSM_SingleBlock.png",
             new string[]
@@ -357,9 +330,8 @@ public class OcrTestV5Latin
                 "ocr code and see if it works on all types",
                 "of file format."
             }
-        },
-        new object[]
-        {
+        ],
+        [
             "PSM_SingleBlockVertText.png",
             new string[]
             {
@@ -375,45 +347,40 @@ public class OcrTestV5Latin
                 "X", // Incorrect: should be lower-case
                 "t"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "PSM_SingleColumn.png",
             new string[]
             {
-                "This is a lot of 12 point text to test the",
+                "This is a lot of 12 point text to test the"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "PSM_SingleChar.png",
             new string[]
             {
                 "T"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "PSM_SingleLine.png",
             new string[]
             {
-                "This is a lot of 12 point text to test the",
+                "This is a lot of 12 point text to test the"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "PSM_SingleWord.png",
             new string[]
             {
                 "This"
             }
-        },
-        new object[]
-        {
+        ],
+        [
             // Status: Pass, expected text is 100% correct
             "scewed-phototest.png",
             new string[]
@@ -427,8 +394,8 @@ public class OcrTestV5Latin
                 "jumped over the lazy fox. The quick",
                 "brown dog jumped over the lazy fox."
             }
-        },
-    };
+        ]
+    ];
 
     private static readonly Lazy<RapidOcr> V5Engine = new(() =>
     {
@@ -445,9 +412,9 @@ public class OcrTestV5Latin
 
         Assert.True(File.Exists(path));
 
-        using (SKBitmap originSrc = SKBitmap.Decode(path))
+        using (var originSrc = SKBitmap.Decode(path))
         {
-            OcrResult ocrResult = V5Engine.Value.Detect(originSrc, RapidOcrOptions.Default);
+            var ocrResult = V5Engine.Value.Detect(originSrc, RapidOcrOptions.Default);
 
             Helper.VisualDebugBbox(Path.ChangeExtension(path, "_ocr_v5.png"), originSrc, ocrResult);
 
@@ -455,10 +422,7 @@ public class OcrTestV5Latin
             Assert.NotNull(actual);
             Assert.Equal(expected.Length, actual.Length);
 
-            for (int s = 0; s < expected.Length; s++)
-            {
-                Assert.Equal(expected[s], actual[s]);
-            }
+            for (var s = 0; s < expected.Length; s++) Assert.Equal(expected[s], actual[s]);
         }
     }
 
@@ -470,9 +434,9 @@ public class OcrTestV5Latin
 
         Assert.True(File.Exists(path));
 
-        using (SKBitmap originSrc = SKBitmap.Decode(path))
+        using (var originSrc = SKBitmap.Decode(path))
         {
-            OcrResult ocrResult = V5Engine.Value.Detect(originSrc, RapidOcrOptions.Default);
+            var ocrResult = V5Engine.Value.Detect(originSrc, RapidOcrOptions.Default);
 
             Helper.VisualDebugBbox(Path.ChangeExtension(path, "_ocr_v5.png"), originSrc, ocrResult);
 
@@ -480,10 +444,7 @@ public class OcrTestV5Latin
             Assert.NotNull(actual);
             Assert.Equal(expected.Length, actual.Length);
 
-            for (int s = 0; s < expected.Length; s++)
-            {
-                Assert.Equal(expected[s], actual[s]);
-            }
+            for (var s = 0; s < expected.Length; s++) Assert.Equal(expected[s], actual[s]);
         }
     }
 
@@ -495,51 +456,45 @@ public class OcrTestV5Latin
 
         Assert.True(File.Exists(path));
 
-        using (SKBitmap originSrc = SKBitmap.Decode(path))
+        using (var originSrc = SKBitmap.Decode(path))
         {
-            OcrResult ocrResult = V5Engine.Value.Detect(originSrc, RapidOcrOptions.Default with { ReturnWordBox = true });
+            var ocrResult = V5Engine.Value.Detect(originSrc, RapidOcrOptions.Default with { ReturnWordBox = true });
 
             Helper.VisualDebugBbox(Path.ChangeExtension(path, "_ocr_word_v5.png"), originSrc, ocrResult);
 
-            foreach (var block in ocrResult.TextBlocks)
-            {
-                Assert.NotNull(block.WordResults);
-            }
+            foreach (var block in ocrResult.TextBlocks) Assert.NotNull(block.WordResults);
 
             var actual = ocrResult.TextBlocks.SelectMany(b => b.WordResults!.Select(w => w.Text)).ToArray();
             Assert.NotNull(actual);
 
             Assert.Equal(expected.Length, actual.Length);
 
-            for (int s = 0; s < expected.Length; s++)
-            {
-                Assert.Equal(expected[s], actual[s]);
-            }
+            for (var s = 0; s < expected.Length; s++) Assert.Equal(expected[s], actual[s]);
         }
     }
 
     /// <summary>
-    /// img_11_large.jpg is img_11.jpg upscaled to 2500x1406. Its longest side (2500) exceeds
-    /// <see cref="RapidOcrOptions.MaxSideLen"/> (2000), so under the Python-style pipeline
-    /// (<see cref="RapidOcrOptions.PythonCompat"/>, ImgResize == 0) Detect() downscales it via
-    /// ResizeImageWithinBounds before detection. This exercises the map-back-to-original
-    /// rescale: the returned boxes must be expressed in the original (2500x1406) coordinate
-    /// space, not the ~2000px bounded space. We verify that by checking the normalized box
-    /// centroids match the in-bounds detection of the small image (which needs no rescale).
-    /// Without the rescale, the large-image centroids would be off by the bound ratio (~0.8).
+    ///     img_11_large.jpg is img_11.jpg upscaled to 2500x1406. Its longest side (2500) exceeds
+    ///     <see cref="RapidOcrOptions.MaxSideLen" /> (2000), so under the Python-style pipeline
+    ///     (<see cref="RapidOcrOptions.PythonCompat" />, ImgResize == 0) Detect() downscales it via
+    ///     ResizeImageWithinBounds before detection. This exercises the map-back-to-original
+    ///     rescale: the returned boxes must be expressed in the original (2500x1406) coordinate
+    ///     space, not the ~2000px bounded space. We verify that by checking the normalized box
+    ///     centroids match the in-bounds detection of the small image (which needs no rescale).
+    ///     Without the rescale, the large-image centroids would be off by the bound ratio (~0.8).
     /// </summary>
     [Fact]
     public void OcrLargeImageRescalesBoxesToOriginalSpace()
     {
-        string smallPath = Path.Combine("images", "img_11.jpg");
-        string largePath = Path.Combine("images", "img_11_large.jpg");
+        var smallPath = Path.Combine("images", "img_11.jpg");
+        var largePath = Path.Combine("images", "img_11_large.jpg");
         Assert.True(File.Exists(smallPath));
         Assert.True(File.Exists(largePath));
 
         string[] expected = ["BEWARE OF", "MAINTENANCE", "VEHICLES"];
 
-        using SKBitmap smallSrc = SKBitmap.Decode(smallPath);
-        using SKBitmap largeSrc = SKBitmap.Decode(largePath);
+        using var smallSrc = SKBitmap.Decode(smallPath);
+        using var largeSrc = SKBitmap.Decode(largePath);
 
         var options = RapidOcrOptions.PythonCompat;
 
@@ -548,15 +503,15 @@ public class OcrTestV5Latin
         Assert.True(Math.Max(largeSrc.Width, largeSrc.Height) > options.MaxSideLen);
         Assert.True(Math.Max(smallSrc.Width, smallSrc.Height) <= options.MaxSideLen);
 
-        OcrResult smallResult = V5Engine.Value.Detect(smallSrc, options);
-        OcrResult largeResult = V5Engine.Value.Detect(largeSrc, options);
+        var smallResult = V5Engine.Value.Detect(smallSrc, options);
+        var largeResult = V5Engine.Value.Detect(largeSrc, options);
 
         Assert.Equal(expected, smallResult.TextBlocks.Select(b => b.Text).ToArray());
         Assert.Equal(expected, largeResult.TextBlocks.Select(b => b.Text).ToArray());
 
-        for (int i = 0; i < expected.Length; i++)
+        for (var i = 0; i < expected.Length; i++)
         {
-            SKPointI[] largePoints = largeResult.TextBlocks[i].BoxPoints;
+            var largePoints = largeResult.TextBlocks[i].BoxPoints;
 
             // Clamp invariant: every mapped point lands inside the original image bounds.
             foreach (var p in largePoints)

@@ -58,9 +58,9 @@ public class CtcDecodingBenchmarks
     {
         var rng = new Random(42);
         var tensor = new DenseTensor<float>([1, T, W]);
-        for (int i = 0; i < T; i++)
+        for (var i = 0; i < T; i++)
         {
-            for (int j = 0; j < W; j++)
+            for (var j = 0; j < W; j++)
             {
                 tensor[0, i, j] = (float)rng.NextDouble();
             }
@@ -68,7 +68,7 @@ public class CtcDecodingBenchmarks
         _tensor = tensor;
 
         _keys = new string[W];
-        for (int i = 0; i < W; i++)
+        for (var i = 0; i < W; i++)
         {
             _keys[i] = i.ToString();
         }
@@ -90,9 +90,9 @@ public class CtcDecodingBenchmarks
 
     private bool ResultsMatch()
     {
-        string[] a = ScoreToTextLineTensorIndexer(_tensor!, _keys);
-        string[] b = ScoreToTextLineLinearIndex(_tensor!, _keys);
-        string[] c = ScoreToTextLineBufferSpan(_tensor!, _keys);
+        var a = ScoreToTextLineTensorIndexer(_tensor!, _keys);
+        var b = ScoreToTextLineLinearIndex(_tensor!, _keys);
+        var c = ScoreToTextLineBufferSpan(_tensor!, _keys);
         return a.SequenceEqual(b) && a.SequenceEqual(c);
     }
 
@@ -100,20 +100,20 @@ public class CtcDecodingBenchmarks
     private static string[] ScoreToTextLineTensorIndexer(Tensor<float> srcData, string[] keys)
     {
         var dimensions = srcData.Dimensions;
-        int h = dimensions[1];
-        int w = dimensions[2];
+        var h = dimensions[1];
+        var w = dimensions[2];
 
-        int lastIndex = 0;
+        var lastIndex = 0;
         var chars = new List<string>();
 
-        for (int i = 0; i < h; i++)
+        for (var i = 0; i < h; i++)
         {
-            int maxIndex = 0;
-            float maxValue = -1000F;
+            var maxIndex = 0;
+            var maxValue = -1000F;
 
-            for (int j = 0; j < w; j++)
+            for (var j = 0; j < w; j++)
             {
-                float v = srcData[0, i, j];
+                var v = srcData[0, i, j];
                 if (v > maxValue)
                 {
                     maxIndex = j;
@@ -129,31 +129,31 @@ public class CtcDecodingBenchmarks
             lastIndex = maxIndex;
         }
 
-        return chars.ToArray();
+        return [.. chars];
     }
 
     /// <summary>The issue's suggested replacement: flatten once, then index with <c>i * w + j</c>.</summary>
     private static string[] ScoreToTextLineLinearIndex(Tensor<float> srcData, string[] keys)
     {
         var dimensions = srcData.Dimensions;
-        int h = dimensions[1];
-        int w = dimensions[2];
+        var h = dimensions[1];
+        var w = dimensions[2];
 
-        float[] flat = srcData.ToArray(); // the copy the issue proposes to pay once
+        var flat = srcData.ToArray(); // the copy the issue proposes to pay once
         ReadOnlySpan<float> span = flat;
 
-        int lastIndex = 0;
+        var lastIndex = 0;
         var chars = new List<string>();
 
-        for (int i = 0; i < h; i++)
+        for (var i = 0; i < h; i++)
         {
-            int maxIndex = 0;
-            float maxValue = float.NegativeInfinity;
-            int offset = i * w;
+            var maxIndex = 0;
+            var maxValue = float.NegativeInfinity;
+            var offset = i * w;
 
-            for (int j = 0; j < w; j++)
+            for (var j = 0; j < w; j++)
             {
-                float v = span[offset + j];
+                var v = span[offset + j];
                 if (v > maxValue)
                 {
                     maxIndex = j;
@@ -169,7 +169,7 @@ public class CtcDecodingBenchmarks
             lastIndex = maxIndex;
         }
 
-        return chars.ToArray();
+        return [.. chars];
     }
 
     /// <summary>
@@ -180,23 +180,23 @@ public class CtcDecodingBenchmarks
     private static string[] ScoreToTextLineBufferSpan(DenseTensor<float> srcData, string[] keys)
     {
         var dimensions = srcData.Dimensions;
-        int h = dimensions[1];
-        int w = dimensions[2];
+        var h = dimensions[1];
+        var w = dimensions[2];
 
         ReadOnlySpan<float> span = srcData.Buffer.Span;
 
-        int lastIndex = 0;
+        var lastIndex = 0;
         var chars = new List<string>();
 
-        for (int i = 0; i < h; i++)
+        for (var i = 0; i < h; i++)
         {
-            int maxIndex = 0;
-            float maxValue = float.NegativeInfinity;
-            int offset = i * w;
+            var maxIndex = 0;
+            var maxValue = float.NegativeInfinity;
+            var offset = i * w;
 
-            for (int j = 0; j < w; j++)
+            for (var j = 0; j < w; j++)
             {
-                float v = span[offset + j];
+                var v = span[offset + j];
                 if (v > maxValue)
                 {
                     maxIndex = j;
@@ -212,6 +212,6 @@ public class CtcDecodingBenchmarks
             lastIndex = maxIndex;
         }
 
-        return chars.ToArray();
+        return [.. chars];
     }
 }

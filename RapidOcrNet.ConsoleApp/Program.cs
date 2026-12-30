@@ -8,15 +8,15 @@ internal class Program
     {
         if (args.Length == 0)
         {
-            args = new string[]
-            {
-                    "img_10.jpg",
+            args =
+            [
+                "img_10.jpg",
                     "rotated.PNG",
                     "rotated2.PNG",
                     "1997.png",
                     "5090.FontNameList.1_raw.png",
                     "5090.FontNameList.2_raw.png"
-            };
+            ];
         }
 
         using var ocrEngin = new RapidOcr();
@@ -33,10 +33,10 @@ internal class Program
     static void ProcessImage(RapidOcr ocrEngin, string targetImg)
     {
         Console.WriteLine($"Processing {targetImg}");
-        using (SKBitmap originSrc = SKBitmap.Decode(targetImg))
+        using (var originSrc = SKBitmap.Decode(targetImg))
         {
             var options = RapidOcrOptions.Default with { ReturnWordBox = true };
-            OcrResult ocrResult = ocrEngin.Detect(originSrc, options);
+            var ocrResult = ocrEngin.Detect(originSrc, options);
             Console.WriteLine(ocrResult.ToString());
             Console.WriteLine(ocrResult.StrRes);
 

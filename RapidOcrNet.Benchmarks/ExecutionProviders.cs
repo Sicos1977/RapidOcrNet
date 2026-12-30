@@ -5,59 +5,6 @@ using Microsoft.ML.OnnxRuntime.EP.WebGpu;
 
 namespace RapidOcrNet.Benchmarks;
 
-/// <summary>Which ONNX Runtime execution provider a benchmark builds its sessions with.</summary>
-internal enum ExecutionProviderKind
-{
-    /// <summary>Stock RapidOcrNet behaviour: the built-in CPU provider.</summary>
-    Cpu,
-
-    /// <summary>CPU provider with the WebGPU plugin EP appended in front of it.</summary>
-    WebGpu
-}
-
-/// <summary>
-/// Which execution provider each of the three models runs on. The shape issue #51 asks for is
-/// the provider on the two big graphs (detector, recognizer) and plain CPU for the tiny
-/// classifier, whose dispatch overhead on an accelerator can outweigh its compute.
-/// </summary>
-internal readonly record struct ProviderLayout(
-    ExecutionProviderKind Det,
-    ExecutionProviderKind Cls,
-    ExecutionProviderKind Rec)
-{
-    public static ProviderLayout All(ExecutionProviderKind kind) => new(kind, kind, kind);
-
-    public bool Uses(ExecutionProviderKind kind) => Det == kind || Cls == kind || Rec == kind;
-
-    public override string ToString() => $"det={Det} cls={Cls} rec={Rec}";
-}
-
-/// <summary>
-/// The per-model options for one <see cref="ProviderLayout"/>, plus ownership of the
-/// <see cref="SessionOptions"/> behind them. <see cref="RapidOcrSessionOptions"/> leaves
-/// caller-supplied options to the caller, so this is what disposes them.
-/// </summary>
-internal sealed class PerModelSessionOptions : IDisposable
-{
-    private readonly SessionOptions[] _owned;
-
-    public RapidOcrSessionOptions Options { get; }
-
-    internal PerModelSessionOptions(RapidOcrSessionOptions options, SessionOptions[] owned)
-    {
-        Options = options;
-        _owned = owned;
-    }
-
-    public void Dispose()
-    {
-        foreach (SessionOptions options in _owned)
-        {
-            options.Dispose();
-        }
-    }
-}
-
 /// <summary>
 /// Builds the <see cref="SessionOptions"/> the benchmarks hand to
 /// <see cref="RapidOcr.InitModels(RapidOcrModelSet, SessionOptions)"/>, or, per model, to
@@ -115,9 +62,9 @@ internal static class ExecutionProviders
     /// <summary>Describes one adapter in a single line.</summary>
     public static string Describe(OrtEpDevice device)
     {
-        OrtHardwareDevice hardware = device.HardwareDevice;
+        var hardware = device.HardwareDevice;
 
-        string name = hardware.Metadata.Entries.TryGetValue("Description", out string? description)
+        var name = hardware.Metadata.Entries.TryGetValue("Description", out var description)
             ? description
             : $"vendor 0x{hardware.VendorId:X4} device 0x{hardware.DeviceId:X4}";
 
@@ -144,7 +91,7 @@ internal static class ExecutionProviders
     /// </param>
     public static SessionOptions Create(ExecutionProviderKind kind, int numThread = 0)
     {
-        SessionOptions options = RapidOcr.GetDefaultSessionOptions(numThread);
+        var options = RapidOcr.GetDefaultSessionOptions(numThread);
 
         /* From NuGet package
         // Note: Error handling is omitted for brevity, except for the device-discovery check below.
@@ -187,7 +134,7 @@ internal static class ExecutionProviders
                 // a consumer would ship, and why the win can be partial.
                 options.AppendExecutionProvider(
                     OrtEnv.Instance(),
-                    new[] { s_webGpuDevice.Value },
+                    [s_webGpuDevice.Value],
                     new Dictionary<string, string>());
             }
             catch
@@ -214,7 +161,7 @@ internal static class ExecutionProviders
         {
             SessionOptions For(ExecutionProviderKind kind)
             {
-                if (!byKind.TryGetValue(kind, out SessionOptions? options))
+                if (!byKind.TryGetValue(kind, out var options))
                 {
                     options = Create(kind, numThread);
                     byKind.Add(kind, options);
@@ -230,11 +177,11 @@ internal static class ExecutionProviders
                 Rec = For(layout.Rec)
             };
 
-            return new PerModelSessionOptions(sessionOptions, byKind.Values.ToArray());
+            return new PerModelSessionOptions(sessionOptions, [.. byKind.Values]);
         }
         catch
         {
-            foreach (SessionOptions options in byKind.Values)
+            foreach (var options in byKind.Values)
             {
                 options.Dispose();
             }
@@ -245,18 +192,18 @@ internal static class ExecutionProviders
 
     private static OrtEpDevice RegisterAndFindWebGpuDevice()
     {
-        OrtEnv env = OrtEnv.Instance();
+        var env = OrtEnv.Instance();
 
         // Registration is per-process and throws if the same name is registered twice;
         // Lazy<T> guarantees this runs once. Each benchmark case gets a fresh process,
         // so there is no state carried between cases either.
         env.RegisterExecutionProviderLibrary(WebGpuLibraryRegistrationName, WebGpuEp.GetLibraryPath());
 
-        string epName = WebGpuEp.GetEpName();
-        string? wanted = Environment.GetEnvironmentVariable(AdapterEnvironmentVariable);
+        var epName = WebGpuEp.GetEpName();
+        var wanted = Environment.GetEnvironmentVariable(AdapterEnvironmentVariable);
 
         OrtEpDevice? first = null;
-        foreach (OrtEpDevice device in env.GetEpDevices())
+        foreach (var device in env.GetEpDevices())
         {
             if (device.EpName != epName)
             {
@@ -288,7 +235,7 @@ internal static class ExecutionProviders
     private static List<OrtEpDevice> WebGpuDevices(OrtEnv env, string epName)
     {
         var devices = new List<OrtEpDevice>();
-        foreach (OrtEpDevice device in env.GetEpDevices())
+        foreach (var device in env.GetEpDevices())
         {
             if (device.EpName == epName)
             {

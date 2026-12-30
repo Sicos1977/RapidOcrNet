@@ -43,7 +43,7 @@ public class NormalizeBenchmarks
         var bitmap = new SKBitmap(info);
 
         var rng = new Random(42);
-        Span<byte> pixels = bitmap.GetPixelSpan();
+        var pixels = bitmap.GetPixelSpan();
         rng.NextBytes(pixels);
 
         _bitmap = bitmap;
@@ -84,10 +84,10 @@ public class NormalizeBenchmarks
         const int index = 0;
         const int batchSize = 1;
 
-        int cols = src.Width;
-        int rows = src.Height;
-        int channels = src.BytesPerPixel;
-        int rowBytes = src.RowBytes;
+        var cols = src.Width;
+        var rows = src.Height;
+        var channels = src.BytesPerPixel;
+        var rowBytes = src.RowBytes;
 
         const int expChannels = 3;
 
@@ -95,15 +95,15 @@ public class NormalizeBenchmarks
 
         ReadOnlySpan<byte> span = src.GetPixelSpan();
 
-        for (int r = 0; r < rows; ++r)
+        for (var r = 0; r < rows; ++r)
         {
-            int rowBase = r * rowBytes;
-            for (int c = 0; c < cols; ++c)
+            var rowBase = r * rowBytes;
+            for (var c = 0; c < cols; ++c)
             {
-                int pixelBase = rowBase + c * channels;
-                for (int ch = 0; ch < expChannels; ++ch)
+                var pixelBase = rowBase + c * channels;
+                for (var ch = 0; ch < expChannels; ++ch)
                 {
-                    byte value = span[pixelBase + ch];
+                    var value = span[pixelBase + ch];
                     inputTensor[index, ch, r, c] = (value - meanVals[ch]) * normVals[ch];
                 }
             }
@@ -117,30 +117,30 @@ public class NormalizeBenchmarks
     {
         const int batchSize = 1;
 
-        int cols = src.Width;
-        int rows = src.Height;
-        int channels = src.BytesPerPixel;
-        int rowBytes = src.RowBytes;
+        var cols = src.Width;
+        var rows = src.Height;
+        var channels = src.BytesPerPixel;
+        var rowBytes = src.RowBytes;
 
         const int expChannels = 3;
 
         var inputTensor = new DenseTensor<float>([batchSize, expChannels, rows, cols]);
-        Span<float> dst = inputTensor.Buffer.Span;
-        int channelStride = rows * cols;
+        var dst = inputTensor.Buffer.Span;
+        var channelStride = rows * cols;
 
         ReadOnlySpan<byte> span = src.GetPixelSpan();
 
-        for (int r = 0; r < rows; ++r)
+        for (var r = 0; r < rows; ++r)
         {
-            int rowBase = r * rowBytes;
-            int pixelRowBase = r * cols;
-            for (int c = 0; c < cols; ++c)
+            var rowBase = r * rowBytes;
+            var pixelRowBase = r * cols;
+            for (var c = 0; c < cols; ++c)
             {
-                int pixelBase = rowBase + c * channels;
-                int p = pixelRowBase + c;
-                for (int ch = 0; ch < expChannels; ++ch)
+                var pixelBase = rowBase + c * channels;
+                var p = pixelRowBase + c;
+                for (var ch = 0; ch < expChannels; ++ch)
                 {
-                    byte value = span[pixelBase + ch];
+                    var value = span[pixelBase + ch];
                     dst[ch * channelStride + p] = (value - meanVals[ch]) * normVals[ch];
                 }
             }

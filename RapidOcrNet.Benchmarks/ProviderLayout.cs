@@ -1,0 +1,18 @@
+namespace RapidOcrNet.Benchmarks;
+
+/// <summary>
+/// Which execution provider each of the three models runs on. The shape issue #51 asks for is
+/// the provider on the two big graphs (detector, recognizer) and plain CPU for the tiny
+/// classifier, whose dispatch overhead on an accelerator can outweigh its compute.
+/// </summary>
+internal readonly record struct ProviderLayout(
+    ExecutionProviderKind Det,
+    ExecutionProviderKind Cls,
+    ExecutionProviderKind Rec)
+{
+    public static ProviderLayout All(ExecutionProviderKind kind) => new(kind, kind, kind);
+
+    public bool Uses(ExecutionProviderKind kind) => Det == kind || Cls == kind || Rec == kind;
+
+    public override string ToString() => $"det={Det} cls={Cls} rec={Rec}";
+}

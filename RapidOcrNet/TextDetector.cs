@@ -1,8 +1,4 @@
-﻿// Apache-2.0 license
-// Adapted from RapidAI / RapidOCR
-// https://github.com/RapidAI/RapidOCR/blob/92aec2c1234597fa9c3c270efd2600c83feecd8d/dotnet/RapidOcrOnnxCs/OcrLib/DbNet.cs
-
-using System.Buffers;
+﻿using System.Buffers;
 using Clipper2Lib;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -43,40 +39,31 @@ public sealed class TextDetector : IDisposable
 
     public void InitModel(string path, SessionOptions op)
     {
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException($"Detector model file does not exist: '{path}'.");
-        }
+        if (!File.Exists(path)) throw new FileNotFoundException($"Detector model file does not exist: '{path}'.");
 
         _dbNet = new InferenceSession(path, op);
         _inputName = _dbNet.InputMetadata.Keys.First();
     }
 
     /// <summary>
-    /// Initialize the detector with explicit pixel-space normalization. <paramref name="mean"/>
-    /// and <paramref name="std"/> are in pixel space (e.g. 0.5 maps to 127.5). The std is
-    /// inverted internally so the existing <c>(pixel - mean) * (1/std)</c> normalization math
-    /// is preserved. Use this for PP-OCRv6 detectors, which expect mean/std (127.5, 127.5).
+    ///     Initialize the detector with explicit pixel-space normalization. <paramref name="mean" />
+    ///     and <paramref name="std" /> are in pixel space (e.g. 0.5 maps to 127.5). The std is
+    ///     inverted internally so the existing <c>(pixel - mean) * (1/std)</c> normalization math
+    ///     is preserved. Use this for PP-OCRv6 detectors, which expect mean/std (127.5, 127.5).
     /// </summary>
     public void InitModel(string path, float[] mean, float[] std, SessionOptions op)
     {
         ArgumentNullException.ThrowIfNull(mean);
         ArgumentNullException.ThrowIfNull(std);
-        if (mean.Length != 3 || std.Length != 3)
-        {
-            throw new ArgumentException("Detector mean and std must each have exactly 3 channel values.");
-        }
+        if (mean.Length != 3 || std.Length != 3) throw new ArgumentException("Detector mean and std must each have exactly 3 channel values.");
 
         InitModel(path, op);
 
         _meanValues = mean;
         var norm = new float[3];
-        for (int c = 0; c < 3; c++)
+        for (var c = 0; c < 3; c++)
         {
-            if (std[c] == 0F)
-            {
-                throw new ArgumentException("Detector std values must be non-zero.", nameof(std));
-            }
+            if (std[c] == 0F) throw new ArgumentException("Detector std values must be non-zero.", nameof(std));
 
             norm[c] = 1.0F / std[c];
         }
@@ -91,12 +78,12 @@ public sealed class TextDetector : IDisposable
     }
 
     /// <param name="cancellationToken">
-    /// Observed before the run and, through <see cref="RunOptions.Terminate"/>, during it.
-    /// Detection is a single inference over the whole page, so without that the stage would only
-    /// be interruptible at its edges — which, on a large image, is no interruption at all.
+    ///     Observed before the run and, through <see cref="RunOptions.Terminate" />, during it.
+    ///     Detection is a single inference over the whole page, so without that the stage would only
+    ///     be interruptible at its edges — which, on a large image, is no interruption at all.
     /// </param>
     /// <exception cref="OperationCanceledException">
-    /// <paramref name="cancellationToken"/> was cancelled before or during the inference.
+    ///     <paramref name="cancellationToken" /> was cancelled before or during the inference.
     /// </exception>
     public IReadOnlyList<TextBox>? GetTextBoxes(SKBitmap src, ScaleParam scale, float boxScoreThresh, float boxThresh,
         float unClipRatio, CancellationToken cancellationToken = default)
@@ -140,31 +127,22 @@ public sealed class TextDetector : IDisposable
         int[]? vPool = null;
         try
         {
-            Span<int> v = array.Length <= 256 ? stackalloc int[array.Length] : vPool = ArrayPool<int>.Shared.Rent(array.Length);
+            var v = array.Length <= 256 ? stackalloc int[array.Length] : vPool = ArrayPool<int>.Shared.Rent(array.Length);
 
-            for (int i = 0; i < array.Length; i++)
-            {
-                v[i] = array[i];
-            }
+            for (var i = 0; i < array.Length; i++) v[i] = array[i];
 
             var contours = PContour.FindContours(v, cols, rows);
 
             var result = new List<SKPoint[]>(contours.Count);
             foreach (var c in contours)
-            {
                 if (!c.isHole)
-                {
-                    result.Add(PContour.ApproxPolyDP(c.GetSpan(), 1).ToArray());
-                }
-            }
-            return result.ToArray();
+                    result.Add([.. PContour.ApproxPolyDP(c.GetSpan(), 1)]);
+
+            return [.. result];
         }
         finally
         {
-            if (vPool is not null)
-            {
-                ArrayPool<int>.Shared.Return(vPool);
-            }
+            if (vPool is not null) ArrayPool<int>.Shared.Return(vPool);
         }
     }
 
@@ -178,15 +156,11 @@ public sealed class TextDetector : IDisposable
         // Data preparation
         ReadOnlySpan<float> predData;
         if (outputTensor.AsTensor<float>() is DenseTensor<float> dt)
-        {
             predData = dt.Buffer.Span;
-        }
         else
-        {
-            predData = outputTensor.AsEnumerable<float>().ToArray();
-        }
+            predData = [.. outputTensor.AsEnumerable<float>()];
 
-        var gray8 = new SKImageInfo()
+        var gray8 = new SKImageInfo
         {
             Height = rows,
             Width = cols,
@@ -199,12 +173,12 @@ public sealed class TextDetector : IDisposable
 
         SKPoint[][] contours;
 
-        Span<byte> cbufMat = predImage.GetPixelSpan();
-        Span<byte> thresholdMat = thresholdMatBitmap.GetPixelSpan();
+        var cbufMat = predImage.GetPixelSpan();
+        var thresholdMat = thresholdMatBitmap.GetPixelSpan();
 
-        for (int i = 0; i < predData.Length; i++)
+        for (var i = 0; i < predData.Length; i++)
         {
-            float f = predData[i];
+            var f = predData[i];
             cbufMat[i] = (byte)MathF.Round(f * 255f);
             thresholdMat[i] = f > boxThresh ? (byte)1 : (byte)0; // Thresholding
         }
@@ -217,53 +191,38 @@ public sealed class TextDetector : IDisposable
             contours = FindContours(thresholdMat, rows, cols);
         }
 
-        for (int i = 0; i < contours.Length; i++)
+        for (var i = 0; i < contours.Length; i++)
         {
             var contour = contours[i];
-            if (contour.Length <= 2)
-            {
-                continue;
-            }
+            if (contour.Length <= 2) continue;
 
-            SKPoint[] minBox = GetMiniBox(contour, out float maxSide);
-            if (float.IsNaN(maxSide) || maxSide < maxSideThresh)
-            {
-                continue;
-            }
+            var minBox = GetMiniBox(contour, out var maxSide);
+            if (float.IsNaN(maxSide) || maxSide < maxSideThresh) continue;
 
             // NOTE: Python's DBPostProcess.box_score_fast uses the mini-rect 4-point box.
             // Empirically the bundled PP-OCRv5 ONNX produces better boxes when scored
             // against the full contour ("slow" mode), switching to fast slightly
             // changes which low-confidence boxes pass, and downstream classification
             // can flip 180° on a few borderline crops. Keeping legacy contour scoring.
-            double score = GetScore(contour, predImage);
-            if (score < boxScoreThresh)
-            {
-                continue;
-            }
+            var score = GetScore(contour, predImage);
+            if (score < boxScoreThresh) continue;
 
-            SKPoint[]? clipBox = Unclip(minBox, unClipRatio);
-            if (clipBox is null)
-            {
-                continue;
-            }
+            var clipBox = Unclip(minBox, unClipRatio);
+            if (clipBox is null) continue;
 
             ReadOnlySpan<SKPoint> clipMinBox = GetMiniBox(clipBox, out maxSide);
-            if (float.IsNaN(maxSide) || maxSide < maxSideThresh + 2)
-            {
-                continue;
-            }
+            if (float.IsNaN(maxSide) || maxSide < maxSideThresh + 2) continue;
 
             var finalPoints = new SKPointI[clipMinBox.Length];
 
-            for (int j = 0; j < clipMinBox.Length; j++)
+            for (var j = 0; j < clipMinBox.Length; j++)
             {
                 var item = clipMinBox[j];
-                int x = (int)(item.X / s.ScaleWidth);
-                int ptx = Math.Min(Math.Max(x, 0), s.SrcWidth);
+                var x = (int)(item.X / s.ScaleWidth);
+                var ptx = Math.Min(Math.Max(x, 0), s.SrcWidth);
 
-                int y = (int)(item.Y / s.ScaleHeight);
-                int pty = Math.Min(Math.Max(y, 0), s.SrcHeight);
+                var y = (int)(item.Y / s.ScaleHeight);
+                var pty = Math.Min(Math.Max(y, 0), s.SrcHeight);
 
                 finalPoints[j] = new SKPointI(ptx, pty);
             }
@@ -281,18 +240,15 @@ public sealed class TextDetector : IDisposable
     }
 
     /// <summary>
-    /// Stable top-to-bottom, then left-to-right ordering within each line.
-    /// Matches PP-OCR <c>TextDetector.sorted_boxes</c>: boxes within 10 pixels of
-    /// vertical proximity are considered the same line.
+    ///     Stable top-to-bottom, then left-to-right ordering within each line.
+    ///     Matches PP-OCR <c>TextDetector.sorted_boxes</c>: boxes within 10 pixels of
+    ///     vertical proximity are considered the same line.
     /// </summary>
     private const int LineSortYThreshold = 10;
 
     private static List<TextBox> SortBoxesInReadingOrder(List<TextBox> boxes)
     {
-        if (boxes.Count < 2)
-        {
-            return boxes;
-        }
+        if (boxes.Count < 2) return boxes;
 
         // Stable sort by top-left Y.
         var ySorted = boxes
@@ -302,28 +258,30 @@ public sealed class TextDetector : IDisposable
 
         // Assign line IDs based on adjacent Y gaps.
         var lineIds = new int[ySorted.Count];
-        for (int i = 1; i < ySorted.Count; i++)
+        for (var i = 1; i < ySorted.Count; i++)
         {
-            int dy = ySorted[i].box.BoxPoints[0].Y - ySorted[i - 1].box.BoxPoints[0].Y;
+            var dy = ySorted[i].box.BoxPoints[0].Y - ySorted[i - 1].box.BoxPoints[0].Y;
             lineIds[i] = dy >= LineSortYThreshold ? lineIds[i - 1] + 1 : lineIds[i - 1];
         }
 
-        return ySorted
-            .Select((t, i) => (t.box, line: lineIds[i]))
-            .OrderBy(t => t.line)
-            .ThenBy(t => t.box.BoxPoints[0].X)
-            .Select(t => t.box)
-            .ToList();
+        return
+        [
+            .. ySorted
+                .Select((t, i) => (t.box, line: lineIds[i]))
+                .OrderBy(t => t.line)
+                .ThenBy(t => t.box.BoxPoints[0].X)
+                .Select(t => t.box)
+        ];
     }
 
     /// <summary>
-    /// Gets the mini box.
+    ///     Gets the mini box.
     /// </summary>
     /// <param name="contours"></param>
-    /// <param name="minEdgeSize"><see cref="float.NaN"/> if not valid.</param>
+    /// <param name="minEdgeSize"><see cref="float.NaN" /> if not valid.</param>
     private static SKPoint[] GetMiniBox(SKPoint[] contours, out float minEdgeSize)
     {
-        SKPoint[] points = GeometryExtensions.MinimumAreaRectangle(contours);
+        var points = GeometryExtensions.MinimumAreaRectangle(contours);
 
         if (points.Length < 4)
         {
@@ -331,15 +289,15 @@ public sealed class TextDetector : IDisposable
             return [];
         }
 
-        GeometryExtensions.GetSize(points, out float width, out float height);
+        GeometryExtensions.GetSize(points, out var width, out var height);
         minEdgeSize = MathF.Min(width, height);
 
         Array.Sort(points, CompareByX);
 
-        int index1 = 0;
-        int index2 = 1;
-        int index3 = 2;
-        int index4 = 3;
+        var index1 = 0;
+        var index2 = 1;
+        var index3 = 2;
+        var index4 = 3;
 
         if (points[1].Y > points[0].Y)
         {
@@ -368,15 +326,9 @@ public sealed class TextDetector : IDisposable
 
     public static int CompareByX(SKPoint left, SKPoint right)
     {
-        if (left.X > right.X)
-        {
-            return 1;
-        }
+        if (left.X > right.X) return 1;
 
-        if (left.X == right.X)
-        {
-            return 0;
-        }
+        if (left.X == right.X) return 0;
 
         return -1;
     }
@@ -390,27 +342,15 @@ public sealed class TextDetector : IDisposable
 
         try
         {
-            foreach (SKPoint point in contours)
+            foreach (var point in contours)
             {
-                if (point.X < xmin)
-                {
-                    xmin = (short)point.X;
-                }
+                if (point.X < xmin) xmin = (short)point.X;
 
-                if (point.X > xmax)
-                {
-                    xmax = (short)point.X;
-                }
+                if (point.X > xmax) xmax = (short)point.X;
 
-                if (point.Y < ymin)
-                {
-                    ymin = (short)point.Y;
-                }
+                if (point.Y < ymin) ymin = (short)point.Y;
 
-                if (point.Y > ymax)
-                {
-                    ymax = (short)point.Y;
-                }
+                if (point.Y > ymax) ymax = (short)point.Y;
             }
 
             // The cropped destBitmap shares the underlying pixel buffer with the source, so changes
@@ -425,12 +365,12 @@ public sealed class TextDetector : IDisposable
             using (roiBitmap)
             {
                 double sum = 0;
-                int count = 0;
+                var count = 0;
 
-                int roiWidth = xmax - xmin + 1;
-                int roiHeight = ymax - ymin + 1;
+                var roiWidth = xmax - xmin + 1;
+                var roiHeight = ymax - ymin + 1;
 
-                var gray8 = new SKImageInfo()
+                var gray8 = new SKImageInfo
                 {
                     Height = roiHeight,
                     Width = roiWidth,
@@ -449,11 +389,11 @@ public sealed class TextDetector : IDisposable
 
                     using (var path = new SKPath())
                     {
-                        SKPoint first = contours[0];
+                        var first = contours[0];
                         path.MoveTo(first.X - xmin, first.Y - ymin);
-                        for (int p = 1; p < contours.Length; p++)
+                        for (var p = 1; p < contours.Length; p++)
                         {
-                            SKPoint point = contours[p];
+                            var point = contours[p];
                             path.LineTo(point.X - xmin, point.Y - ymin);
                         }
 
@@ -471,31 +411,25 @@ public sealed class TextDetector : IDisposable
 
                     ReadOnlySpan<byte> maskSpan = mask.GetPixelSpan();
                     ReadOnlySpan<byte> roiSpan = roiBitmap.GetPixelSpan();
-                    int roiRowBytes = roiBitmap.RowBytes;
+                    var roiRowBytes = roiBitmap.RowBytes;
 
                     // maskSpan is roiWidth*roiHeight (packed), but roiSpan uses the source stride (roiRowBytes,
                     // because of ExtractSubset()), so we must convert the flat mask index to (row, col) to get
                     // the correct roiSpan offset.
                     System.Diagnostics.Debug.Assert(maskSpan.Length == roiWidth * roiHeight);
 
-                    for (int i = 0; i < maskSpan.Length; i++)
+                    for (var i = 0; i < maskSpan.Length; i++)
                     {
-                        if (maskSpan[i] == 0)
-                        {
-                            continue;
-                        }
+                        if (maskSpan[i] == 0) continue;
 
-                        int row = i / roiWidth;
-                        int col = i % roiWidth;
+                        var row = i / roiWidth;
+                        var col = i % roiWidth;
                         sum += roiSpan[row * roiRowBytes + col];
                         count++;
                     }
                 }
 
-                if (count == 0)
-                {
-                    return 0;
-                }
+                if (count == 0) return 0;
 
                 return sum / count / byte.MaxValue;
             }
@@ -510,42 +444,30 @@ public sealed class TextDetector : IDisposable
 
     private static SKPoint[]? Unclip(SKPoint[] box, float unclipRatio)
     {
-        SKPoint[] points = GeometryExtensions.MinimumAreaRectangle(box);
-        GeometryExtensions.GetSize(points, out float width, out float height);
+        var points = GeometryExtensions.MinimumAreaRectangle(box);
+        GeometryExtensions.GetSize(points, out var width, out var height);
 
-        if (float.IsNaN(width) || float.IsNaN(height))
-        {
-            return null;
-        }
-        
-        if (height < 1.001 && width < 1.001)
-        {
-            return null;
-        }
+        if (float.IsNaN(width) || float.IsNaN(height)) return null;
+
+        if (height < 1.001 && width < 1.001) return null;
 
         var theClipperPts = new Path64(box.Length);
-        for (int i = 0; i < box.Length; ++i)
-        {
-            theClipperPts.Add(new Point64(box[i].X, box[i].Y));
-        }
+        for (var i = 0; i < box.Length; ++i) theClipperPts.Add(new Point64(box[i].X, box[i].Y));
 
-        float area = MathF.Abs(SignedPolygonArea(box));
-        double length = LengthOfPoints(box);
-        double distance = area * unclipRatio / length;
+        var area = MathF.Abs(SignedPolygonArea(box));
+        var length = LengthOfPoints(box);
+        var distance = area * unclipRatio / length;
 
         var co = new ClipperOffset();
         co.AddPath(theClipperPts, JoinType.Round, EndType.Polygon);
         var solution = new Paths64();
         co.Execute(distance, solution);
-        if (solution.Count == 0)
-        {
-            return null;
-        }
+        if (solution.Count == 0) return null;
 
         var unclipped = solution[0];
 
         var retPts = new SKPoint[unclipped.Count];
-        for (int i = 0; i < unclipped.Count; ++i)
+        for (var i = 0; i < unclipped.Count; ++i)
         {
             var ip = unclipped[i];
             retPts[i] = new SKPoint((int)ip.X, (int)ip.Y);
@@ -558,12 +480,10 @@ public sealed class TextDetector : IDisposable
     {
         // Get the areas.
         float area = 0;
-        for (int i = 0; i < points.Length - 1; i++)
-        {
+        for (var i = 0; i < points.Length - 1; i++)
             area +=
                 (points[i + 1].X - points[i].X) *
                 (points[i + 1].Y + points[i].Y) / 2;
-        }
 
         area +=
             (points[0].X - points[points.Length - 1].X) *
@@ -576,17 +496,17 @@ public sealed class TextDetector : IDisposable
     {
         double length = 0;
 
-        SKPoint pt = box[0];
+        var pt = box[0];
         double x0 = pt.X;
         double y0 = pt.Y;
 
-        for (int idx = 1; idx < box.Length; idx++)
+        for (var idx = 1; idx < box.Length; idx++)
         {
-            SKPoint pts = box[idx];
+            var pts = box[idx];
             double x1 = pts.X;
             double y1 = pts.Y;
-            double dx = x1 - x0;
-            double dy = y1 - y0;
+            var dx = x1 - x0;
+            var dy = y1 - y0;
 
             length += Math.Sqrt(dx * dx + dy * dy);
 

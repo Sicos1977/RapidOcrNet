@@ -1,10 +1,6 @@
-﻿// Apache-2.0 license
-// Adapted from RapidAI / RapidOCR
-// https://github.com/RapidAI/RapidOCR/blob/92aec2c1234597fa9c3c270efd2600c83feecd8d/dotnet/RapidOcrOnnxCs/OcrLib/OcrLite.cs
-
+﻿using System.Text;
 using Microsoft.ML.OnnxRuntime;
 using SkiaSharp;
-using System.Text;
 
 namespace RapidOcrNet;
 
@@ -22,7 +18,7 @@ public sealed partial class RapidOcr : IDisposable
     private readonly TextRecognizer _textRecognizer = new TextRecognizer();
 
     /// <summary>
-    /// Initialize using default models (latin) and default options.
+    ///     Initialize using default models (latin) and default options.
     /// </summary>
     public void InitModels(int numThread = 0)
     {
@@ -31,20 +27,20 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Initialize using default models (latin) and custom options.
+    ///     Initialize using default models (latin) and custom options.
     /// </summary>
     public void InitModels(SessionOptions op)
     {
-        string detPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultDetModelPath);
-        string clsPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultClsModelPath);
-        string recPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultRecModelPath);
-        string keysPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultKeysFilePath);
+        var detPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultDetModelPath);
+        var clsPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultClsModelPath);
+        var recPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultRecModelPath);
+        var keysPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultKeysFilePath);
 
         InitModels(detPath, clsPath, recPath, keysPath, op);
     }
 
     /// <summary>
-    /// Initialize using custom models and default options.
+    ///     Initialize using custom models and default options.
     /// </summary>
     public void InitModels(string detPath, string clsPath, string recPath, string keysPath, int numThread = 0)
     {
@@ -53,7 +49,7 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Initialize using custom models and custom options.
+    ///     Initialize using custom models and custom options.
     /// </summary>
     public void InitModels(string detPath, string clsPath, string recPath, string keysPath, SessionOptions op)
     {
@@ -61,20 +57,20 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Initialize using default models (latin) and per-model options.
+    ///     Initialize using default models (latin) and per-model options.
     /// </summary>
     public void InitModels(RapidOcrSessionOptions sessionOptions)
     {
-        string detPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultDetModelPath);
-        string clsPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultClsModelPath);
-        string recPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultRecModelPath);
-        string keysPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultKeysFilePath);
+        var detPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultDetModelPath);
+        var clsPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultClsModelPath);
+        var recPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultRecModelPath);
+        var keysPath = Path.Combine(ModelsFolderName, ModelsVersion, DefaultKeysFilePath);
 
         InitModels(detPath, clsPath, recPath, keysPath, sessionOptions);
     }
 
     /// <summary>
-    /// Initialize using custom models and per-model options.
+    ///     Initialize using custom models and per-model options.
     /// </summary>
     public void InitModels(string detPath, string clsPath, string recPath, string keysPath, RapidOcrSessionOptions sessionOptions)
     {
@@ -97,8 +93,8 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin"/> or
-    /// <see cref="RapidOcrModelSet.PPOCRv6Small"/>) and default options.
+    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin" /> or
+    ///     <see cref="RapidOcrModelSet.PPOCRv6Small" />) and default options.
     /// </summary>
     public void InitModels(RapidOcrModelSet models, int numThread = 0)
     {
@@ -107,9 +103,9 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin"/> or
-    /// <see cref="RapidOcrModelSet.PPOCRv6Small"/>) and custom options. The model set carries
-    /// the detector's per-version normalization, so v6 detectors are wired up correctly.
+    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin" /> or
+    ///     <see cref="RapidOcrModelSet.PPOCRv6Small" />) and custom options. The model set carries
+    ///     the detector's per-version normalization, so v6 detectors are wired up correctly.
     /// </summary>
     public void InitModels(RapidOcrModelSet models, SessionOptions op)
     {
@@ -117,9 +113,9 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin"/> or
-    /// <see cref="RapidOcrModelSet.PPOCRv6Small"/>) and per-model options, so each model can
-    /// use its own execution provider (see <see cref="RapidOcrSessionOptions"/>).
+    ///     Initialize using a model set (e.g. <see cref="RapidOcrModelSet.PPOCRv5Latin" /> or
+    ///     <see cref="RapidOcrModelSet.PPOCRv6Small" />) and per-model options, so each model can
+    ///     use its own execution provider (see <see cref="RapidOcrSessionOptions" />).
     /// </summary>
     public void InitModels(RapidOcrModelSet models, RapidOcrSessionOptions sessionOptions)
     {
@@ -151,8 +147,8 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// The options one model is loaded with: the caller's own, left for them to dispose, or a
-    /// default built for a null slot, which is ours and is disposed with this wrapper.
+    ///     The options one model is loaded with: the caller's own, left for them to dispose, or a
+    ///     default built for a null slot, which is ours and is disposed with this wrapper.
     /// </summary>
     private readonly struct ResolvedSessionOptions : IDisposable
     {
@@ -175,20 +171,17 @@ public sealed partial class RapidOcr : IDisposable
 
         public void Dispose()
         {
-            if (_owned)
-            {
-                Options.Dispose();
-            }
+            if (_owned) Options.Dispose();
         }
     }
 
-    /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)"/>
+    /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     public OcrResult Detect(string path, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return Detect(path, options, null, cancellationToken);
     }
 
-    /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)"/>
+    /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     // progress is deliberately not optional: with a default it would make Detect(path, options)
     // ambiguous against the overload above, which is the same call with everything defaulted.
     public OcrResult Detect(string path, RapidOcrOptions options, IProgress<(int Completed, int Total)>? progress, CancellationToken cancellationToken = default)
@@ -197,34 +190,34 @@ public sealed partial class RapidOcr : IDisposable
         // page — so it is worth not starting it for a caller who has already given up.
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException($"Could not find image to process: '{path}'.", path);
-        }
+        if (!File.Exists(path)) throw new FileNotFoundException($"Could not find image to process: '{path}'.", path);
 
         using var originSrc = SKBitmap.Decode(path);
         return Detect(originSrc, options, progress, cancellationToken);
     }
 
-    /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)"/>
+    /// <inheritdoc cref="Detect(SKBitmap, RapidOcrOptions, IProgress{ValueTuple{int, int}}, CancellationToken)" />
     public OcrResult Detect(SKBitmap originSrc, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         return Detect(originSrc, options, null, cancellationToken);
     }
 
     /// <summary>
-    /// Runs the detection.
+    ///     Runs the detection.
     /// </summary>
     /// <param name="originSrc"></param>
     /// <param name="options"></param>
-    /// <param name="cancellationToken">Observed at every stage boundary, between crops within the angle-classification and
-    /// recognition stages, and inside each ONNX run itself: every inference carries a
-    /// <see cref="RunOptions"/> whose terminate flag the runtime reads once per kernel.
+    /// <param name="cancellationToken">
+    ///     Observed at every stage boundary, between crops within the angle-classification and
+    ///     recognition stages, and inside each ONNX run itself: every inference carries a
+    ///     <see cref="RunOptions" /> whose terminate flag the runtime reads once per kernel.
     /// </param>
-    /// <param name="progress">Reported during recognition as (lines recognised, lines detected). Nothing is reported
-    /// before detection finishes, because the line count is not known until then.</param>
+    /// <param name="progress">
+    ///     Reported during recognition as (lines recognised, lines detected). Nothing is reported
+    ///     before detection finishes, because the line count is not known until then.
+    /// </param>
     /// <exception cref="OperationCanceledException">
-    /// <paramref name="cancellationToken"/> was cancelled before the next stage or crop.
+    ///     <paramref name="cancellationToken" /> was cancelled before the next stage or crop.
     /// </exception>
     // progress is deliberately not optional: see the note on the path overload above.
     public OcrResult Detect(SKBitmap originSrc, RapidOcrOptions options, IProgress<(int Completed, int Total)>? progress, CancellationToken cancellationToken = default)
@@ -240,17 +233,19 @@ public sealed partial class RapidOcr : IDisposable
             progress,
             cancellationToken);
     }
-    
+
     /// <summary>
-    /// Runs the detection stage only and returns the raw text boxes, skipping angle
-    /// classification and recognition. Mirrors Python rapidocr's
-    /// <c>ocr(image, use_det=True, use_cls=False, use_rec=False)</c> call. Useful when
-    /// you need layout boxes before deciding how to crop and OCR the image (e.g. split
-    /// a scan into columns or per-region passes).
+    ///     Runs the detection stage only and returns the raw text boxes, skipping angle
+    ///     classification and recognition. Mirrors Python rapidocr's
+    ///     <c>ocr(image, use_det=True, use_cls=False, use_rec=False)</c> call. Useful when
+    ///     you need layout boxes before deciding how to crop and OCR the image (e.g. split
+    ///     a scan into columns or per-region passes).
     /// </summary>
     /// <param name="path">Path to the source image.</param>
-    /// <param name="options">Detection options. Recognition-only fields (TextScore,
-    /// ReturnWordBox, ClsThresh, etc.) are ignored on this path.</param>
+    /// <param name="options">
+    ///     Detection options. Recognition-only fields (TextScore,
+    ///     ReturnWordBox, ClsThresh, etc.) are ignored on this path.
+    /// </param>
     /// <param name="cancellationToken"></param>
     /// <returns>Boxes in source-image coordinates, sorted in reading order.</returns>
     public IReadOnlyList<TextBox> DetectBoxes(string path, RapidOcrOptions options, CancellationToken cancellationToken = default)
@@ -258,18 +253,15 @@ public sealed partial class RapidOcr : IDisposable
         // As in Detect(string, ...): do not decode on behalf of a caller who has already given up.
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException($"Could not find image to process: '{path}'.", path);
-        }
+        if (!File.Exists(path)) throw new FileNotFoundException($"Could not find image to process: '{path}'.", path);
 
         using var originSrc = SKBitmap.Decode(path);
         return DetectBoxes(originSrc, options, cancellationToken);
     }
 
     /// <summary>
-    /// Runs the detection stage only and returns the raw text boxes, skipping angle
-    /// classification and recognition.
+    ///     Runs the detection stage only and returns the raw text boxes, skipping angle
+    ///     classification and recognition.
     /// </summary>
     public IReadOnlyList<TextBox> DetectBoxes(SKBitmap originSrc, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
@@ -288,28 +280,25 @@ public sealed partial class RapidOcr : IDisposable
         // Map from letterboxed-image space back into the original image's space, the
         // same transform Detect applies to TextBlock.BoxPoints. Boxes own fresh
         // point arrays, so in-place mutation is safe.
-        foreach (var box in textBoxes)
-        {
-            input.MapToOriginal(box.BoxPoints);
-        }
+        foreach (var box in textBoxes) input.MapToOriginal(box.BoxPoints);
 
         return textBoxes;
     }
 
     /// <param name="cancellationToken">
-    /// Observed between the steps below. These run before the first stage and can dominate the
-    /// call on a large image — padding a 5184x6708 page allocates and blits some 140MB, around
-    /// 900ms — so a caller who has already given up should not be made to wait the whole of it
-    /// out. Each step is a single Skia operation and so is not itself interruptible; a step
-    /// boundary is the finest granularity available here.
+    ///     Observed between the steps below. These run before the first stage and can dominate the
+    ///     call on a large image — padding a 5184x6708 page allocates and blits some 140MB, around
+    ///     900ms — so a caller who has already given up should not be made to wait the whole of it
+    ///     out. Each step is a single Skia operation and so is not itself interruptible; a step
+    ///     boundary is the finest granularity available here.
     /// </param>
     private static DetectorInput PrepareDetectorInput(SKBitmap originSrc, RapidOcrOptions options, CancellationToken cancellationToken = default)
     {
         // Before anything is allocated, which is the whole point on a large page.
         cancellationToken.ThrowIfCancellationRequested();
 
-        int outerPadding = Math.Max(0, options.Padding);
-        SKBitmap outerPadded = originSrc;
+        var outerPadding = Math.Max(0, options.Padding);
+        var outerPadded = originSrc;
         SKBitmap? ownedOuter = null;
         SKBitmap? ownedBounded = null;
         SKBitmap? ownedLetterbox = null;
@@ -330,19 +319,16 @@ public sealed partial class RapidOcr : IDisposable
             // PP-OCR resize_image_within_bounds: bring the input within [MinSideLen, MaxSideLen]
             // before any further processing. Skipped when caller forces legacy behavior with
             // ImgResize > 0 (so existing callers keep their pixel-for-pixel detector input).
-            SKBitmap bounded = outerPadded;
+            var bounded = outerPadded;
             if (options.ImgResize <= 0)
             {
-                bounded = OcrUtils.ResizeImageWithinBounds(outerPadded, options.MinSideLen, options.MaxSideLen, out bool boundOwned);
-                if (boundOwned)
-                {
-                    ownedBounded = bounded;
-                }
+                bounded = OcrUtils.ResizeImageWithinBounds(outerPadded, options.MinSideLen, options.MaxSideLen, out var boundOwned);
+                if (boundOwned) ownedBounded = bounded;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            SKBitmap letterboxed = OcrUtils.ApplyVerticalLetterbox(bounded, options.WidthHeightRatio, options.MinHeight, out int letterboxTop);
+            var letterboxed = OcrUtils.ApplyVerticalLetterbox(bounded, options.WidthHeightRatio, options.MinHeight, out var letterboxTop);
             ownedLetterbox = !ReferenceEquals(letterboxed, bounded) ? letterboxed : null;
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -352,8 +338,8 @@ public sealed partial class RapidOcr : IDisposable
             {
                 // Legacy path: explicit max-side cap. Caps at source size for tiny
                 // images so 23x36 single-char crops aren't upscaled into giant inputs.
-                int originMaxSide = Math.Max(originSrc.Width, originSrc.Height);
-                int resize = options.ImgResize > originMaxSide ? originMaxSide : options.ImgResize;
+                var originMaxSide = Math.Max(originSrc.Width, originSrc.Height);
+                var resize = options.ImgResize > originMaxSide ? originMaxSide : options.ImgResize;
                 resize += 2 * outerPadding;
                 scale = ScaleParam.GetScaleParam(letterboxed, resize);
             }
@@ -370,8 +356,8 @@ public sealed partial class RapidOcr : IDisposable
             // coordinates back up into the original image. When ResizeImageWithinBounds was a
             // no-op (typical inputs, or the legacy ImgResize path), bounded == outerPadded so
             // both ratios are exactly 1.
-            float boundRatioW = outerPadded.Width / (float)bounded.Width;
-            float boundRatioH = outerPadded.Height / (float)bounded.Height;
+            var boundRatioW = outerPadded.Width / (float)bounded.Width;
+            var boundRatioH = outerPadded.Height / (float)bounded.Height;
 
             return new DetectorInput(letterboxed, scale, outerPadding, letterboxTop,
                 boundRatioW, boundRatioH, originSrc.Width, originSrc.Height,
@@ -422,11 +408,9 @@ public sealed partial class RapidOcr : IDisposable
         // Python rapidocr's map_boxes_to_original. Points are mutated in place.
         public void MapToOriginal(SKPointI[] points)
         {
-            for (int p = 0; p < points.Length; p++)
-            {
+            for (var p = 0; p < points.Length; p++)
                 MapPointToOriginal(ref points[p], _outerPadding, _letterboxTop,
                     _boundRatioW, _boundRatioH, _originWidth, _originHeight);
-            }
         }
 
         public void Dispose()
@@ -444,7 +428,7 @@ public sealed partial class RapidOcr : IDisposable
         IProgress<(int Completed, int Total)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        SKBitmap src = input.Bitmap;
+        var src = input.Bitmap;
 
         // Start detect
         var sw = ValueStopwatch.StartNew();
@@ -485,8 +469,7 @@ public sealed partial class RapidOcr : IDisposable
             // Rotate partImgs only if the classifier is confident enough (Python <c>cls_thresh</c>).
             // Without this gate, low-confidence flips wrongly invert clean upright text and the
             // recognizer produces garbage like "1997" → "L66" or "This" → "s".
-            for (int i = 0; i < partImages.Length; ++i)
-            {
+            for (var i = 0; i < partImages.Length; ++i)
                 if (angles[i].Index == 1 && angles[i].Score >= clsThresh)
                 {
                     var original = partImages[i];
@@ -498,7 +481,6 @@ public sealed partial class RapidOcr : IDisposable
                     // Below threshold, treat as no-flip for downstream consumers / word-box mapping.
                     angles[i].Index = 0;
                 }
-            }
 
             // step: crnnNet getTextLines
             textLines = _textRecognizer.GetTextLines(partImages, recMaxDegreeOfParallelism, progress, cancellationToken);
@@ -507,14 +489,11 @@ public sealed partial class RapidOcr : IDisposable
         {
             // Cancellation unwinds through here as well. The crops are native Skia bitmaps, so
             // leaking them on an abandoned page would be the one lasting cost of giving up.
-            foreach (var bmp in partImages)
-            {
-                bmp?.Dispose();
-            }
+            foreach (var bmp in partImages) bmp?.Dispose();
         }
 
         var textBlocks = new TextBlock[textLines.Length];
-        for (int i = 0; i < textLines.Length; ++i)
+        for (var i = 0; i < textLines.Length; ++i)
         {
             var textBox = textBoxes[i];
             var angle = angles[i];
@@ -530,13 +509,9 @@ public sealed partial class RapidOcr : IDisposable
                     returnSingleCharBox: returnSingleCharBox);
 
                 if (wordResults is not null)
-                {
                     // Map word polygons back to original space, same as BoxPoints below.
-                    for (int w = 0; w < wordResults.Length; w++)
-                    {
+                    for (var w = 0; w < wordResults.Length; w++)
                         input.MapToOriginal(wordResults[w].BoxPoints);
-                    }
-                }
             }
 
             input.MapToOriginal(textBox.BoxPoints);
@@ -562,44 +537,29 @@ public sealed partial class RapidOcr : IDisposable
         var filteredBlocks = new List<TextBlock>(textBlocks.Length);
         foreach (var block in textBlocks)
         {
-            if (block.Chars is null || block.Chars.Length == 0)
-            {
-                continue;
-            }
+            if (block.Chars is null || block.Chars.Length == 0) continue;
 
-            string text = block.Text;
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                continue;
-            }
+            var text = block.Text;
+            if (string.IsNullOrWhiteSpace(text)) continue;
 
             if (textScore > 0 && block.CharScores is { Length: > 0 })
             {
                 float sum = 0;
-                for (int s = 0; s < block.CharScores.Length; s++)
-                {
-                    sum += block.CharScores[s];
-                }
+                for (var s = 0; s < block.CharScores.Length; s++) sum += block.CharScores[s];
 
-                float avg = sum / block.CharScores.Length;
-                if (avg < textScore)
-                {
-                    continue;
-                }
+                var avg = sum / block.CharScores.Length;
+                if (avg < textScore) continue;
             }
 
             filteredBlocks.Add(block);
         }
 
-        textBlocks = filteredBlocks.ToArray();
+        textBlocks = [.. filteredBlocks];
 
         var fullDetectTime = sw.ElapsedMilliseconds;
 
         var strRes = new StringBuilder();
-        foreach (var x in textBlocks)
-        {
-            strRes.AppendLine(x.Text);
-        }
+        foreach (var x in textBlocks) strRes.AppendLine(x.Text);
 
         return new OcrResult
         {
@@ -611,18 +571,18 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Map a single detector-space point back into the original image's pixel space,
-    /// undoing the preprocessing transforms in reverse order. Mirrors Python rapidocr's
-    /// <c>map_boxes_to_original</c> (utils/process_img.py): remove the vertical letterbox,
-    /// rescale by the <see cref="OcrUtils.ResizeImageWithinBounds"/> bound ratio, then
-    /// remove the outer padding. The detector returns coordinates in letterboxed (bounded)
-    /// space, so without the rescale step boxes for images outside [MinSideLen, MaxSideLen]
-    /// come back in the wrong scale.
+    ///     Map a single detector-space point back into the original image's pixel space,
+    ///     undoing the preprocessing transforms in reverse order. Mirrors Python rapidocr's
+    ///     <c>map_boxes_to_original</c> (utils/process_img.py): remove the vertical letterbox,
+    ///     rescale by the <see cref="OcrUtils.ResizeImageWithinBounds" /> bound ratio, then
+    ///     remove the outer padding. The detector returns coordinates in letterboxed (bounded)
+    ///     space, so without the rescale step boxes for images outside [MinSideLen, MaxSideLen]
+    ///     come back in the wrong scale.
     /// </summary>
     /// <remarks>
-    /// Left-side letterbox padding is always 0 (only vertical letterboxing is applied), so
-    /// only Y is offset by <paramref name="letterboxTop"/>. The mapped point is finally clamped
-    /// to <c>[0, originWidth] x [0, originHeight]</c>, matching the Python reference.
+    ///     Left-side letterbox padding is always 0 (only vertical letterboxing is applied), so
+    ///     only Y is offset by <paramref name="letterboxTop" />. The mapped point is finally clamped
+    ///     to <c>[0, originWidth] x [0, originHeight]</c>, matching the Python reference.
     /// </remarks>
     private static void MapPointToOriginal(ref SKPointI point, int outerPadding, int letterboxTop,
         float boundRatioW, float boundRatioH, int originWidth, int originHeight)
@@ -646,10 +606,7 @@ public sealed partial class RapidOcr : IDisposable
 
     private static string GetText(string[]? chars)
     {
-        if (chars is null || chars.Length == 0)
-        {
-            return string.Empty;
-        }
+        if (chars is null || chars.Length == 0) return string.Empty;
 
         return string.Concat(chars);
     }
@@ -662,21 +619,27 @@ public sealed partial class RapidOcr : IDisposable
     }
 
     /// <summary>
-    /// Creates a new instance of SessionOptions configured with extended graph optimization and the specified
-    /// number of threads.
+    ///     Creates a new instance of SessionOptions configured with extended graph optimization and the specified
+    ///     number of threads.
     /// </summary>
-    /// <remarks>The returned SessionOptions object has GraphOptimizationLevel set to
-    /// ORT_ENABLE_EXTENDED. Both InterOpNumThreads and IntraOpNumThreads are set to the value of
-    /// numThread.
-    /// <para>
-    /// No value of <paramref name="numThread"/> weakens cancellation: it is built on
-    /// <see cref="RunOptions.Terminate"/>, which the executor reads on whichever thread walks the
-    /// graph, so even <c>numThread: 1</c> stays interruptible mid-inference.
-    /// </para></remarks>
-    /// <param name="numThread">The number of threads to use for both inter- and intra-operation parallelism. If set to 0, the default
-    /// thread count is used.</param>
-    /// <returns>A SessionOptions instance with extended graph optimization enabled and thread counts set according to the
-    /// specified value.</returns>
+    /// <remarks>
+    ///     The returned SessionOptions object has GraphOptimizationLevel set to
+    ///     ORT_ENABLE_EXTENDED. Both InterOpNumThreads and IntraOpNumThreads are set to the value of
+    ///     numThread.
+    ///     <para>
+    ///         No value of <paramref name="numThread" /> weakens cancellation: it is built on
+    ///         <see cref="RunOptions.Terminate" />, which the executor reads on whichever thread walks the
+    ///         graph, so even <c>numThread: 1</c> stays interruptible mid-inference.
+    ///     </para>
+    /// </remarks>
+    /// <param name="numThread">
+    ///     The number of threads to use for both inter- and intra-operation parallelism. If set to 0, the default
+    ///     thread count is used.
+    /// </param>
+    /// <returns>
+    ///     A SessionOptions instance with extended graph optimization enabled and thread counts set according to the
+    ///     specified value.
+    /// </returns>
     public static SessionOptions GetDefaultSessionOptions(int numThread = 0)
     {
         var op = new SessionOptions();
